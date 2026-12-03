@@ -1,0 +1,2998 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>極簡模擬娛樂城系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --bg-elevated: #273549;
+      --border-color: #334155;
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+    }
+
+    body.light-theme {
+      --bg-main: #f4f6f9;
+      --bg-card: #ffffff;
+      --bg-elevated: #eef2f6;
+      --border-color: #cbd5e1;
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      transition: background-color 0.25s ease, color 0.25s ease;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .theme-card {
+      background-color: var(--bg-card);
+      border-color: var(--border-color);
+    }
+
+    .theme-elevated {
+      background-color: var(--bg-elevated);
+      border-color: var(--border-color);
+    }
+
+    .theme-text-sub {
+      color: var(--text-sub);
+    }
+
+    /* ==================== 真實 3D 撲克牌與紋理 ==================== */
+    .playing-card-scene {
+      width: 54px;
+      height: 78px;
+      perspective: 900px;
+      display: inline-block;
+      transition: transform 0.35s ease;
+    }
+
+    @media (min-width: 640px) {
+      .playing-card-scene {
+        width: 66px;
+        height: 94px;
+      }
+    }
+
+    .playing-card-scene.landscape {
+      transform: rotate(90deg);
+      margin: 0 12px;
+    }
+
+    .playing-card-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 8px;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.38);
+    }
+
+    .playing-card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .card-back {
+      background-color: #1b365d;
+      border: 2.5px solid #f8fafc;
+      background-image:
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.12) 0px, rgba(255,255,255,0.12) 2px, transparent 2px, transparent 7px),
+        repeating-linear-gradient(-45deg, rgba(255,255,255,0.12) 0px, rgba(255,255,255,0.12) 2px, transparent 2px, transparent 7px),
+        radial-gradient(circle at center, #274c82 0%, #132744 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-back::after {
+      content: '';
+      width: 78%;
+      height: 82%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 4px;
+    }
+
+    .card-front {
+      transform: rotateY(180deg);
+      background-color: #fdfdfd;
+      background-image:
+        repeating-linear-gradient(0deg, rgba(0,0,0,0.018) 0px, rgba(0,0,0,0.018) 1px, transparent 1px, transparent 3px),
+        repeating-linear-gradient(90deg, rgba(0,0,0,0.018) 0px, rgba(0,0,0,0.018) 1px, transparent 1px, transparent 3px);
+      border: 1px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 4px 5px;
+    }
+
+    /* ==================== 擬真立體籌碼按鈕 ==================== */
+    .casino-chip {
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 11px;
+      color: #ffffff;
+      border: 4px dashed rgba(255, 255, 255, 0.85);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4), inset 0 0 0 3px rgba(0, 0, 0, 0.22);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      cursor: pointer;
+    }
+
+    @media (min-width: 640px) {
+      .casino-chip {
+        width: 54px;
+        height: 54px;
+        font-size: 12px;
+      }
+    }
+
+    .casino-chip:active {
+      transform: scale(0.92);
+    }
+
+    .casino-chip.chip-selected {
+      transform: translateY(-6px) scale(1.08);
+      box-shadow: 0 10px 18px rgba(0, 0, 0, 0.45), 0 0 0 3px #facc15;
+    }
+
+    .chip-10   { background: radial-gradient(circle, #3b82f6 0%, #1d4ed8 100%); }
+    .chip-50   { background: radial-gradient(circle, #10b981 0%, #047857 100%); }
+    .chip-100  { background: radial-gradient(circle, #ef4444 0%, #b91c1c 100%); }
+    .chip-500  { background: radial-gradient(circle, #8b5cf6 0%, #5b21b6 100%); }
+    .chip-1000 { background: radial-gradient(circle, #f59e0b 0%, #b45309 100%); }
+
+    @keyframes bannerPop {
+      0% { opacity: 0; transform: scale(0.86); }
+      18% { opacity: 1; transform: scale(1.03); }
+      82% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.96); }
+    }
+
+    .banner-anim {
+      animation: bannerPop 1.05s ease-in-out forwards;
+    }
+
+    /* 大路網格：由左而右開新欄、同色由上而下排列 */
+    .road-grid-container {
+      display: grid;
+      grid-template-rows: repeat(6, 20px);
+      grid-auto-flow: column;
+      grid-auto-columns: 20px;
+      gap: 2px;
+      background-color: rgba(148, 163, 184, 0.16);
+      padding: 4px;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+
+    .road-cell {
+      width: 20px;
+      height: 20px;
+      background-color: var(--bg-card);
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    /* ==================== 超級棒球員九宮格 3D 翻牌與鐵網靶 ==================== */
+    .bb-cage-frame {
+      background: linear-gradient(145deg, #18181b 0%, #09090b 100%);
+      border: 4px solid #27272a;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(0, 0, 0, 0.85);
+      position: relative;
+    }
+
+    .bb-cage-net {
+      background-image:
+        linear-gradient(45deg, rgba(255,255,255,0.06) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255,255,255,0.06) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.06) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.06) 75%);
+      background-size: 14px 14px;
+    }
+
+    .bb-tile-scene {
+      perspective: 800px;
+      aspect-ratio: 1 / 1;
+      cursor: pointer;
+    }
+
+    .bb-tile-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 8px;
+    }
+
+    .bb-tile-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .bb-tile-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.4), 0 4px 8px rgba(0,0,0,0.45);
+    }
+
+    /* 蓋住狀態：還原圖片經典黃底深藍字 1~9 號板 */
+    .bb-tile-front {
+      background: linear-gradient(160deg, #fde047 0%, #eab308 100%);
+      border: 2.5px solid #ca8a04;
+      color: #1e3a8a;
+    }
+
+    /* 翻開後倍率面 */
+    .bb-tile-back {
+      transform: rotateY(180deg);
+      border: 2.5px solid #475569;
+    }
+
+    @keyframes tileHitImpact {
+      0% { transform: scale(1); }
+      35% { transform: scale(0.86); }
+      75% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    .tile-impact-anim {
+      animation: tileHitImpact 0.32s ease-out;
+    }
+
+    @keyframes handWindupThrow {
+      0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+      30% { transform: translate(16px, 18px) rotate(22deg) scale(1.06); }
+      65% { transform: translate(-18px, -24px) rotate(-18deg) scale(0.95); }
+      100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+    }
+
+    .hand-throw-anim {
+      animation: handWindupThrow 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 全局提示條 -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== 1. 登入畫面 ==================== -->
+  <section id="view-login" class="flex-1 flex items-center justify-center p-4">
+    <div class="theme-card border rounded-2xl w-full max-w-sm p-7 shadow-xl">
+      <div class="text-center mb-7">
+        <h1 class="text-xl font-bold tracking-wide">系統登入</h1>
+        <p id="cloud-status-text" class="text-xs theme-text-sub mt-1.5">雲端連線中...</p>
+      </div>
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium theme-text-sub mb-1.5">帳號</label>
+          <input type="text" id="login-username" required autocomplete="off"
+            class="w-full px-3.5 py-2.5 rounded-xl border theme-elevated text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium theme-text-sub mb-1.5">密碼</label>
+          <input type="password" id="login-password" required
+            class="w-full px-3.5 py-2.5 rounded-xl border theme-elevated text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+        </div>
+        <button type="submit"
+          class="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition active:scale-[0.98] mt-2">
+          登入
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== 2. 後台管理介面 (帳號 0 / 密碼 0423) ==================== -->
+  <section id="view-admin" class="hidden flex-1 flex flex-col max-w-4xl w-full mx-auto p-4 gap-4">
+    <header class="theme-card border rounded-2xl px-5 py-3.5 flex items-center justify-between shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <h2 class="font-bold text-base">後台管理</h2>
+      </div>
+      <button id="admin-logout-btn" class="px-3.5 py-1.5 rounded-xl border theme-elevated text-xs font-medium hover:opacity-80 transition">
+        登出
+      </button>
+    </header>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="theme-card border rounded-2xl p-4 shadow-sm">
+        <h3 class="font-semibold text-sm mb-3">新增玩家帳號</h3>
+        <form id="admin-create-user-form" class="space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="new-user-acc" placeholder="設定帳號" required autocomplete="off"
+              class="px-3 py-2 rounded-xl border theme-elevated text-sm focus:outline-none" />
+            <input type="text" id="new-user-pwd" placeholder="設定密碼" required autocomplete="off"
+              class="px-3 py-2 rounded-xl border theme-elevated text-sm focus:outline-none" />
+          </div>
+          <button type="submit" class="w-full py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold transition">
+            建立帳號 (初始 $0)
+          </button>
+        </form>
+      </div>
+
+      <div class="theme-card border rounded-2xl p-4 shadow-sm">
+        <h3 class="font-semibold text-sm mb-3">派發 / 扣除金額</h3>
+        <form id="admin-fund-form" class="space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <select id="fund-user-select" required
+              class="px-3 py-2 rounded-xl border theme-elevated text-sm focus:outline-none">
+              <option value="">選擇帳號</option>
+            </select>
+            <input type="number" id="fund-amount" placeholder="金額 (負數為扣除)" required
+              class="px-3 py-2 rounded-xl border theme-elevated text-sm focus:outline-none" />
+          </div>
+          <button type="submit" class="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition">
+            確認派發
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="theme-card border rounded-2xl p-4 shadow-sm">
+      <h3 class="font-semibold text-sm mb-3">玩家帳號</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b theme-text-sub text-xs" style="border-color: var(--border-color);">
+              <th class="pb-2 font-medium">帳號</th>
+              <th class="pb-2 font-medium">密碼</th>
+              <th class="pb-2 font-medium">餘額</th>
+              <th class="pb-2 font-medium text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="admin-user-list" class="divide-y" style="border-color: var(--border-color);"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 客服中心 (預設收合，點 V 展開) -->
+    <div class="theme-card border rounded-2xl p-4 shadow-sm flex flex-col">
+      <button type="button" id="admin-chat-toggle" class="w-full flex items-center justify-between text-left focus:outline-none">
+        <div class="flex items-center gap-2">
+          <h3 class="font-semibold text-sm">客服中心</h3>
+          <span id="admin-chat-badge" class="hidden px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 text-[10px] font-bold">新訊息</span>
+        </div>
+        <svg id="admin-chat-chevron" class="w-4 h-4 theme-text-sub transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <div id="admin-chat-body" class="hidden mt-3 pt-3 border-t grid grid-cols-1 md:grid-cols-3 gap-3 min-h-[250px]" style="border-color: var(--border-color);">
+        <div id="admin-chat-users" class="border rounded-xl p-2 space-y-1 overflow-y-auto max-h-56 md:max-h-none" style="border-color: var(--border-color);"></div>
+        <div class="md:col-span-2 border rounded-xl p-3 flex flex-col justify-between" style="border-color: var(--border-color);">
+          <div id="admin-chat-messages" class="space-y-2 overflow-y-auto max-h-52 pr-1 mb-2 text-sm">
+            <div class="theme-text-sub text-xs text-center py-8">請選擇左側玩家檢視訊息</div>
+          </div>
+          <form id="admin-chat-reply-form" class="flex gap-2">
+            <input type="text" id="admin-reply-input" disabled placeholder="輸入回覆內容..."
+              class="flex-1 px-3 py-2 rounded-xl border theme-elevated text-sm focus:outline-none disabled:opacity-50" />
+            <button type="submit" id="admin-reply-btn" disabled
+              class="px-4 py-2 rounded-xl bg-slate-700 text-white text-sm font-medium disabled:opacity-50">
+              回覆
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. 玩家主系統容器 ==================== -->
+  <section id="view-player-shell" class="hidden flex-1 flex flex-col max-w-4xl w-full mx-auto">
+    
+    <!-- 頂部導覽列 -->
+    <header class="px-4 pt-3 pb-2 sticky top-0 z-30" style="background-color: var(--bg-main);">
+      <div class="theme-card border rounded-2xl px-4 py-2.5 flex items-center justify-between shadow-sm">
+        
+        <!-- 左上角同位置切換：大廳顯示選單；進遊戲替換為「← 回到大廳」+ 右側「?」說明钮 -->
+        <div class="relative flex items-center gap-2">
+          <div id="header-menu-wrapper">
+            <button id="user-menu-trigger" class="flex items-center gap-2 py-1 px-2 rounded-xl hover:bg-slate-500/10 transition">
+              <span id="header-username" class="font-bold text-sm">Player</span>
+              <svg class="w-4 h-4 theme-text-sub transition-transform duration-200" id="menu-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            <div id="user-dropdown" class="hidden absolute left-0 mt-2 w-36 theme-card border rounded-2xl shadow-xl py-1.5 z-40 overflow-hidden">
+              <button data-modal="settings" class="menu-item w-full text-left px-4 py-2.5 text-sm hover:bg-slate-500/10">設定</button>
+              <button data-modal="history" class="menu-item w-full text-left px-4 py-2.5 text-sm hover:bg-slate-500/10">流水</button>
+              <button data-modal="support" class="menu-item w-full text-left px-4 py-2.5 text-sm hover:bg-slate-500/10">客服</button>
+              <div class="my-1 border-t" style="border-color: var(--border-color);"></div>
+              <button id="player-logout-btn" class="w-full text-left px-4 py-2 text-sm text-rose-500 hover:bg-slate-500/10">登出</button>
+            </div>
+          </div>
+
+          <div id="header-game-nav" class="hidden flex items-center gap-2">
+            <button id="back-to-lobby-btn" class="flex items-center gap-1.5 py-1 px-2.5 rounded-xl border theme-elevated text-xs font-bold hover:opacity-85 transition active:scale-95">
+              <span>&larr;</span>
+              <span>回到大廳</span>
+            </button>
+            <button id="game-help-btn" title="玩法與賠率" class="w-7 h-7 rounded-full border theme-elevated text-xs font-extrabold flex items-center justify-center hover:opacity-85 transition active:scale-95">
+              ?
+            </button>
+          </div>
+        </div>
+
+        <!-- 右上角目前金額 -->
+        <div class="flex items-center gap-1.5 px-3 py-1 rounded-xl theme-elevated border">
+          <span class="font-bold text-sm tracking-wide text-amber-500" id="header-balance">$0</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ========== 3A. 主遊戲大廳 (由上到下單欄長方形橫框) ========== -->
+    <main id="player-lobby" class="flex-1 p-4 flex flex-col justify-center">
+      <div id="games-grid" class="flex flex-col gap-3.5 max-w-md w-full mx-auto"></div>
+    </main>
+
+    <!-- ========== 3B. 百家樂遊戲介面 ========== -->
+    <main id="game-baccarat" class="hidden flex-1 flex flex-col p-3 sm:p-4 gap-3">
+      <div class="theme-card border rounded-2xl p-3 sm:p-4 relative min-h-[210px] sm:min-h-[240px] flex flex-col justify-between shadow-sm overflow-hidden">
+        <div class="flex items-center justify-between">
+          <div id="bacc-timer-badge" class="px-3 py-1 rounded-xl bg-slate-900/85 border border-slate-700 text-white font-mono font-bold text-sm flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="bacc-timer-dot"></span>
+            <span id="bacc-timer-text">15s</span>
+          </div>
+          <span class="text-xs theme-text-sub font-medium">8副牌標準百家樂</span>
+        </div>
+
+        <div id="bacc-banner-overlay" class="pointer-events-none absolute inset-0 flex items-center justify-center z-20"></div>
+
+        <div class="grid grid-cols-2 gap-3 my-auto pt-3">
+          <div class="flex flex-col items-center">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-400">閒</span>
+              <span id="bacc-player-score" class="text-base font-extrabold text-sky-400">0</span>
+            </div>
+            <div id="bacc-player-cards" class="flex items-center justify-center gap-1.5 min-h-[82px] sm:min-h-[96px]"></div>
+          </div>
+
+          <div class="flex flex-col items-center border-l" style="border-color: var(--border-color);">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400">莊</span>
+              <span id="bacc-banker-score" class="text-base font-extrabold text-rose-400">0</span>
+            </div>
+            <div id="bacc-banker-cards" class="flex items-center justify-center gap-1.5 min-h-[82px] sm:min-h-[96px]"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5">
+        <button data-bet-zone="player" class="bacc-bet-btn theme-card border-2 border-sky-500/40 hover:border-sky-400 rounded-2xl p-3 flex flex-col items-center justify-center transition active:scale-95">
+          <span class="text-sm font-bold text-sky-400">閒</span>
+          <span class="text-[11px] theme-text-sub">1 : 1</span>
+          <span id="bacc-bet-player" class="mt-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-bold text-xs">$0</span>
+        </button>
+
+        <button data-bet-zone="tie" class="bacc-bet-btn theme-card border-2 border-emerald-500/40 hover:border-emerald-400 rounded-2xl p-3 flex flex-col items-center justify-center transition active:scale-95">
+          <span class="text-sm font-bold text-emerald-400">和</span>
+          <span class="text-[11px] theme-text-sub">1 : 8</span>
+          <span id="bacc-bet-tie" class="mt-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-xs">$0</span>
+        </button>
+
+        <button data-bet-zone="banker" class="bacc-bet-btn theme-card border-2 border-rose-500/40 hover:border-rose-400 rounded-2xl p-3 flex flex-col items-center justify-center transition active:scale-95">
+          <span class="text-sm font-bold text-rose-400">莊</span>
+          <span class="text-[11px] theme-text-sub">1 : 0.95</span>
+          <span id="bacc-bet-banker" class="mt-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold text-xs">$0</span>
+        </button>
+      </div>
+
+      <div class="theme-card border rounded-2xl p-3 flex items-center justify-between gap-2">
+        <div class="flex items-center justify-around flex-1 gap-1.5" id="bacc-chip-rack">
+          <button data-val="10" class="casino-chip chip-10 chip-selected">10</button>
+          <button data-val="50" class="casino-chip chip-50">50</button>
+          <button data-val="100" class="casino-chip chip-100">100</button>
+          <button data-val="500" class="casino-chip chip-500">500</button>
+          <button data-val="1000" class="casino-chip chip-1000">1000</button>
+        </div>
+        <button id="bacc-clear-bet" class="px-3 py-2 rounded-xl border theme-elevated text-xs font-medium hover:opacity-80 shrink-0">
+          清除
+        </button>
+      </div>
+
+      <div class="theme-card border rounded-2xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold theme-text-sub">大路走勢</span>
+          <div class="flex items-center gap-3 text-[11px] font-medium">
+            <span class="text-rose-400">莊 <b id="road-stat-b">0</b></span>
+            <span class="text-sky-400">閒 <b id="road-stat-p">0</b></span>
+            <span class="text-emerald-400">和 <b id="road-stat-t">0</b></span>
+          </div>
+        </div>
+        <div id="bacc-big-road" class="road-grid-container"></div>
+      </div>
+    </main>
+
+    <!-- ========== 3C. 21點 (Blackjack) 遊戲介面 ========== -->
+    <main id="game-blackjack" class="hidden flex-1 flex flex-col p-3 sm:p-4 gap-3 justify-between">
+      <div class="theme-card border rounded-2xl p-4 flex-1 flex flex-col justify-between min-h-[300px] relative shadow-sm">
+        <div class="flex flex-col items-center">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400">莊家</span>
+            <span id="bj-dealer-score" class="text-sm font-extrabold theme-text-sub">-</span>
+          </div>
+          <div id="bj-dealer-cards" class="flex items-center justify-center gap-2 min-h-[82px] sm:min-h-[96px]"></div>
+        </div>
+
+        <div class="my-3 text-center">
+          <span id="bj-status-banner" class="px-4 py-1.5 rounded-full theme-elevated border text-xs font-bold tracking-wide inline-block">
+            請點擊下方籌碼下注
+          </span>
+        </div>
+
+        <div class="flex flex-col items-center">
+          <div id="bj-player-cards" class="flex items-center justify-center gap-2 min-h-[82px] sm:min-h-[96px] mb-2"></div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-400">玩家</span>
+            <span id="bj-player-score" class="text-sm font-extrabold text-sky-400">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="theme-card border rounded-2xl p-3 space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <div class="text-xs theme-text-sub">本局下注：<span id="bj-current-bet" class="font-bold text-amber-500 text-sm">$0</span></div>
+          <button id="bj-clear-bet" class="text-xs theme-text-sub hover:text-rose-400 underline">清除下注</button>
+        </div>
+
+        <div class="flex items-center justify-around gap-1.5" id="bj-chip-rack">
+          <button data-val="10" class="casino-chip chip-10">10</button>
+          <button data-val="50" class="casino-chip chip-50">50</button>
+          <button data-val="100" class="casino-chip chip-100">100</button>
+          <button data-val="500" class="casino-chip chip-500">500</button>
+          <button data-val="1000" class="casino-chip chip-1000">1000</button>
+        </div>
+
+        <div id="bj-controls-betting" class="pt-1">
+          <button id="bj-deal-btn" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm transition active:scale-[0.98]">
+            發牌
+          </button>
+        </div>
+
+        <div id="bj-controls-playing" class="hidden grid grid-cols-3 gap-2 pt-1">
+          <button id="bj-hit-btn" class="py-2.5 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold text-sm transition active:scale-95">
+            要牌
+          </button>
+          <button id="bj-stand-btn" class="py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm transition active:scale-95">
+            停牌
+          </button>
+          <button id="bj-double-btn" class="py-2.5 rounded-xl bg-purple-700 hover:bg-purple-600 text-white font-bold text-sm transition active:scale-95 disabled:opacity-40">
+            加倍
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ========== 3D. 超級棒球員 (九宮格投球) 遊戲介面 ========== -->
+    <main id="game-baseball" class="hidden flex-1 flex flex-col p-3 sm:p-4 gap-3 justify-between">
+      <!-- 投手丘與九宮格舞台區 -->
+      <div id="bb-stage" class="theme-card border rounded-2xl p-3 sm:p-4 relative flex-1 flex flex-col items-center justify-between min-h-[340px] overflow-hidden shadow-sm">
+        
+        <!-- 頂部狀態欄：局數與累積獎金 -->
+        <div class="w-full flex items-center justify-between z-10">
+          <span id="bb-round-badge" class="px-3 py-1 rounded-xl theme-elevated border text-xs font-bold">
+            待下注
+          </span>
+          <div class="px-3 py-1 rounded-xl theme-elevated border text-xs font-bold">
+            累積獎金：<span id="bb-pot-display" class="text-amber-500 text-sm">$0</span>
+          </div>
+        </div>
+
+        <!-- 中央九宮格鐵網靶 (還原圖片黃底藍字 1~9 號與底網結構) -->
+        <div class="my-auto py-2 flex flex-col items-center relative w-full max-w-[265px] sm:max-w-[295px]">
+          <div class="bb-cage-frame bb-cage-net w-full p-2.5 rounded-xl">
+            <div id="bb-grid" class="grid grid-cols-3 gap-2">
+              <!-- 由 JS 動態生成 1~9 格 -->
+            </div>
+            <!-- 下方攔球鐵網底座視覺 -->
+            <div class="mt-2 h-6 rounded-b-lg border-t-2 border-zinc-700 bb-cage-net opacity-70 flex items-end justify-center">
+              <div class="w-4/5 h-1 bg-zinc-700 rounded-full mb-1"></div>
+            </div>
+          </div>
+
+          <!-- 動態瞄準準心 (跟隨游標或點擊位置) -->
+          <div id="bb-crosshair" class="hidden pointer-events-none fixed z-30 w-11 h-11 -translate-x-1/2 -translate-y-1/2 transition-all duration-75">
+            <svg viewBox="0 0 48 48" class="w-full h-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+              <circle cx="24" cy="24" r="16" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="6 4" />
+              <circle cx="24" cy="24" r="3" fill="#ef4444" />
+              <line x1="24" y1="2" x2="24" y2="11" stroke="#ef4444" stroke-width="2.5" />
+              <line x1="24" y1="37" x2="24" y2="46" stroke="#ef4444" stroke-width="2.5" />
+              <line x1="2" y1="24" x2="11" y2="24" stroke="#ef4444" stroke-width="2.5" />
+              <line x1="37" y1="24" x2="46" y2="24" stroke="#ef4444" stroke-width="2.5" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- 飛行的 3D 棒球 (動畫專用) -->
+        <div id="bb-flying-ball" class="hidden pointer-events-none fixed z-40 w-10 h-10 -translate-x-1/2 -translate-y-1/2">
+          <svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-xl">
+            <defs>
+              <radialGradient id="ballGrad" cx="35%" cy="30%" r="65%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="70%" stop-color="#e2e8f0" />
+                <stop offset="100%" stop-color="#94a3b8" />
+              </radialGradient>
+            </defs>
+            <circle cx="32" cy="32" r="28" fill="url(#ballGrad)" stroke="#cbd5e1" stroke-width="1.5" />
+            <path d="M16,12 Q28,32 16,52" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="4 3" />
+            <path d="M48,12 Q36,32 48,52" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="4 3" />
+          </svg>
+        </div>
+
+        <!-- 底部右手握球 3D 投手視角 -->
+        <div class="w-full flex items-center justify-between pt-1">
+          <span id="bb-hint-text" class="text-xs theme-text-sub font-medium">下注後點擊九宮格投球</span>
+          
+          <div id="bb-pitcher-hand" class="relative w-20 h-16 flex items-center justify-center transition-transform">
+            <svg viewBox="0 0 110 95" class="w-full h-full drop-shadow-lg overflow-visible">
+              <defs>
+                <radialGradient id="handBallGrad" cx="35%" cy="30%" r="65%">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="75%" stop-color="#e2e8f0" />
+                  <stop offset="100%" stop-color="#94a3b8" />
+                </radialGradient>
+                <linearGradient id="skinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#f3c69f" />
+                  <stop offset="100%" stop-color="#d49a6a" />
+                </linearGradient>
+              </defs>
+              <!-- 手腕與手掌 -->
+              <path d="M46,92 L48,62 Q40,52 44,40 L76,40 Q84,54 76,68 L74,92 Z" fill="url(#skinGrad)" stroke="#b87d4b" stroke-width="1.5" />
+              <!-- 棒球本體 -->
+              <g id="bb-hand-ball-group">
+                <circle cx="58" cy="34" r="21" fill="url(#handBallGrad)" stroke="#cbd5e1" stroke-width="1.2" />
+                <path d="M46,18 Q55,34 46,50" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="3.5 2.5" />
+                <path d="M70,18 Q61,34 70,50" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="3.5 2.5" />
+              </g>
+              <!-- 握球手指 -->
+              <rect x="47" y="13" width="7" height="20" rx="3.5" fill="url(#skinGrad)" stroke="#b87d4b" stroke-width="1.2" />
+              <rect x="61" y="13" width="7" height="20" rx="3.5" fill="url(#skinGrad)" stroke="#b87d4b" stroke-width="1.2" />
+              <path d="M36,42 Q43,36 51,42 Q48,50 38,49 Z" fill="url(#skinGrad)" stroke="#b87d4b" stroke-width="1.2" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- 下注與收下/繼續控制面板 -->
+      <div class="theme-card border rounded-2xl p-3 space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <div class="text-xs theme-text-sub">本局下注：<span id="bb-current-bet" class="font-bold text-amber-500 text-sm">$0</span></div>
+          <button id="bb-clear-bet" class="text-xs theme-text-sub hover:text-rose-400 underline">清除下注</button>
+        </div>
+
+        <!-- 籌碼區 -->
+        <div class="flex items-center justify-around gap-1.5" id="bb-chip-rack">
+          <button data-val="10" class="casino-chip chip-10">10</button>
+          <button data-val="50" class="casino-chip chip-50">50</button>
+          <button data-val="100" class="casino-chip chip-100">100</button>
+          <button data-val="500" class="casino-chip chip-500">500</button>
+          <button data-val="1000" class="casino-chip chip-1000">1000</button>
+        </div>
+
+        <!-- 開始投球按鈕 -->
+        <div id="bb-controls-betting" class="pt-1">
+          <button id="bb-start-btn" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm transition active:scale-[0.98]">
+            開始投球
+          </button>
+        </div>
+
+        <!-- 命中後跳出：收下 / 繼續 -->
+        <div id="bb-controls-decision" class="hidden grid grid-cols-2 gap-2.5 pt-1">
+          <button id="bb-cashout-btn" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition active:scale-95">
+            收下 ($0)
+          </button>
+          <button id="bb-continue-btn" class="py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm transition active:scale-95">
+            繼續
+          </button>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ==================== 4. 彈出式視窗群 ==================== -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    
+    <!-- 設定彈窗 -->
+    <div id="modal-settings" class="hidden theme-card border rounded-2xl w-full max-w-sm p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4 pb-2 border-b" style="border-color: var(--border-color);">
+        <h3 class="font-bold text-base">系統設定</h3>
+        <button class="close-modal-btn theme-text-sub hover:text-current text-lg leading-none">&times;</button>
+      </div>
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-medium">遊戲音效</span>
+          <button id="toggle-sound-btn" class="w-12 h-6 rounded-full bg-emerald-600 relative transition">
+            <span id="sound-knob" class="w-5 h-5 rounded-full bg-white absolute top-0.5 left-6 transition-all"></span>
+          </button>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-medium">畫面主題</span>
+          <div class="flex rounded-xl border theme-elevated p-0.5 text-xs font-medium">
+            <button id="theme-dark-btn" class="px-3 py-1 rounded-lg bg-slate-700 text-white transition">深色底</button>
+            <button id="theme-light-btn" class="px-3 py-1 rounded-lg transition">淺色底</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 流水紀錄彈窗 -->
+    <div id="modal-history" class="hidden theme-card border rounded-2xl w-full max-w-md p-5 shadow-2xl flex flex-col max-h-[80vh]">
+      <div class="flex items-center justify-between mb-3 pb-2 border-b" style="border-color: var(--border-color);">
+        <h3 class="font-bold text-base">遊戲流水</h3>
+        <button class="close-modal-btn theme-text-sub hover:text-current text-lg leading-none">&times;</button>
+      </div>
+      <div id="history-list-container" class="flex-1 overflow-y-auto space-y-2 pr-1 text-sm"></div>
+    </div>
+
+    <!-- 客服獨立頁面彈窗 -->
+    <div id="modal-support" class="hidden theme-card border rounded-2xl w-full max-w-md p-5 shadow-2xl flex flex-col h-[75vh]">
+      <div class="flex items-center justify-between mb-3 pb-2 border-b" style="border-color: var(--border-color);">
+        <h3 class="font-bold text-base">線上客服</h3>
+        <button class="close-modal-btn theme-text-sub hover:text-current text-lg leading-none">&times;</button>
+      </div>
+      <div id="player-chat-box" class="flex-1 overflow-y-auto space-y-2.5 pr-1 mb-3 text-sm"></div>
+      <form id="player-chat-form" class="flex gap-2">
+        <input type="text" id="player-chat-input" required placeholder="輸入問題給後台..."
+          class="flex-1 px-3.5 py-2 rounded-xl border theme-elevated text-sm focus:outline-none" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium">
+          傳送
+        </button>
+      </form>
+    </div>
+
+    <!-- 玩法與賠率說明彈窗 (? 按鈕觸發) -->
+    <div id="modal-game-help" class="hidden theme-card border rounded-2xl w-full max-w-sm p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3 pb-2 border-b" style="border-color: var(--border-color);">
+        <h3 id="help-modal-title" class="font-bold text-base">玩法與賠率</h3>
+        <button class="close-modal-btn theme-text-sub hover:text-current text-lg leading-none">&times;</button>
+      </div>
+      <div id="help-modal-content" class="space-y-3 text-xs leading-relaxed"></div>
+    </div>
+
+    <!-- 後台刪除確認彈窗 -->
+    <div id="modal-confirm-delete" class="hidden theme-card border rounded-2xl w-full max-w-xs p-5 shadow-2xl text-center">
+      <h3 class="font-bold text-base mb-2">確認刪除?</h3>
+      <p class="text-xs theme-text-sub mb-5">刪除帳號「<span id="confirm-delete-target" class="font-bold text-rose-400"></span>」後將無法復原。</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" id="cancel-delete-btn" class="py-2 rounded-xl border theme-elevated text-xs font-medium hover:opacity-80">
+          取消
+        </button>
+        <button type="button" id="confirm-delete-btn" class="py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">
+          確認刪除
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, doc, setDoc, updateDoc, deleteDoc,
+      onSnapshot, collection, runTransaction
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * ============================================================================
+     * 1. Firebase 雲端即時資料庫初始化 (綁定專案金鑰 + 離線無縫備援)
+     * ============================================================================
+     */
+    const USER_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyD9h-M4uloky_LMNzuwhy8MiyIAmxC3res",
+      authDomain: "project-712452654361217814.firebaseapp.com",
+      projectId: "project-712452654361217814",
+      storageBucket: "project-712452654361217814.firebasestorage.app",
+      messagingSenderId: "522817644220",
+      appId: "1:522817644220:web:5a7a6ae53d214b623012b9",
+      measurementId: "G-DZ2760QCPM"
+    };
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'casino-live-v3';
+    const firebaseConfig = typeof __firebase_config !== 'undefined'
+      ? JSON.parse(__firebase_config)
+      : USER_FIREBASE_CONFIG;
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const firestore = getFirestore(app);
+
+    const usersColRef = collection(firestore, 'artifacts', appId, 'public', 'data', 'casino_users');
+    const getUserDocRef = (username) => doc(firestore, 'artifacts', appId, 'public', 'data', 'casino_users', username);
+    const globalBaccDocRef = doc(firestore, 'artifacts', appId, 'public', 'data', 'baccarat_global', 'state');
+
+    const LOCAL_SETTINGS_KEY = 'CASINO_SIM_LOCAL_SETTINGS_V3';
+    const LOCAL_BACKUP_USERS_KEY = 'CASINO_SIM_BACKUP_USERS_V3';
+    let localSettings = { sound: true, theme: 'dark' };
+    try {
+      const savedSet = JSON.parse(localStorage.getItem(LOCAL_SETTINGS_KEY));
+      if (savedSet) localSettings = { ...localSettings, ...savedSet };
+    } catch (_) {}
+
+    function saveLocalSettings() {
+      try {
+        localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(localSettings));
+      } catch (_) {}
+    }
+
+    let cloudUsers = {};
+    let firebaseReady = false;
+    let offlineFallbackMode = false;
+    let currentUser = null;
+    let activeGame = null; // 'baccarat' | 'blackjack' | 'baseball' | null
+
+    function loadBackupUsers() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(LOCAL_BACKUP_USERS_KEY));
+        if (raw && typeof raw === 'object') cloudUsers = raw;
+      } catch (_) {}
+    }
+
+    function saveBackupUsers() {
+      try {
+        localStorage.setItem(LOCAL_BACKUP_USERS_KEY, JSON.stringify(cloudUsers));
+      } catch (_) {}
+    }
+
+    async function initCloudSync() {
+      const statusEl = document.getElementById('cloud-status-text');
+      loadBackupUsers();
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onSnapshot(usersColRef, (snapshot) => {
+          const updated = {};
+          snapshot.forEach((docSnap) => {
+            updated[docSnap.id] = docSnap.data();
+          });
+          cloudUsers = updated;
+          saveBackupUsers();
+          firebaseReady = true;
+          offlineFallbackMode = false;
+          if (statusEl) statusEl.textContent = '雲端已同步';
+
+          refreshActiveViewsAfterSync();
+        }, (err) => {
+          console.warn('雲端監聽切換至本機備援:', err);
+          enableOfflineFallback(statusEl);
+        });
+
+        onSnapshot(globalBaccDocRef, (docSnap) => {
+          if (docSnap.exists()) {
+            BaccaratGame.onCloudStateUpdate(docSnap.data());
+          } else {
+            BaccaratGame.tryAdvanceGlobalRound(0);
+          }
+        }, () => {
+          BaccaratGame.startLocalFallbackLoop();
+        });
+
+      } catch (err) {
+        console.warn('Firebase 驗證切換至本機備援:', err);
+        enableOfflineFallback(statusEl);
+      }
+    }
+
+    function enableOfflineFallback(statusEl) {
+      firebaseReady = true;
+      offlineFallbackMode = true;
+      if (statusEl) statusEl.textContent = '本機備援模式';
+      BaccaratGame.startLocalFallbackLoop();
+    }
+
+    function refreshActiveViewsAfterSync() {
+      if (currentUser === 'ADMIN') {
+        renderAdminPanel();
+      } else if (currentUser && cloudUsers[currentUser]) {
+        updateHeaderBalance();
+        if (!document.getElementById('modal-history').classList.contains('hidden')) {
+          renderPlayerHistory();
+        }
+        if (!document.getElementById('modal-support').classList.contains('hidden')) {
+          renderPlayerChat();
+        }
+      } else if (currentUser && !cloudUsers[currentUser]) {
+        showToast('帳號已被移除', 'error');
+        forcePlayerLogout();
+      }
+    }
+
+    function getFormattedTime() {
+      const now = new Date();
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      return `${m}/${d} ${hh}:${mm}`;
+    }
+
+    async function syncUserBalanceAndLog(username, newBalance, gameName = null, netAmount = 0) {
+      if (!cloudUsers[username]) return;
+      const userData = cloudUsers[username];
+      const nextLogs = [...(userData.logs || [])];
+      if (gameName) {
+        nextLogs.unshift({
+          game: gameName,
+          time: getFormattedTime(),
+          amount: netAmount
+        });
+        if (nextLogs.length > 100) nextLogs.pop();
+      }
+      userData.balance = newBalance;
+      userData.logs = nextLogs;
+      saveBackupUsers();
+
+      if (!offlineFallbackMode && auth.currentUser) {
+        try {
+          await updateDoc(getUserDocRef(username), {
+            balance: newBalance,
+            logs: nextLogs
+          });
+        } catch (e) {
+          console.error('更新雲端餘額失敗', e);
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. Web Audio API 合成真實音效 (含清脆木板擊球聲、勝利和弦與低沉提示音)
+     * ============================================================================
+     */
+    const AudioEngine = (() => {
+      let ctx = null;
+      function getCtx() {
+        if (!ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) ctx = new AudioContext();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+
+      return {
+        playChip() {
+          if (!localSettings.sound) return;
+          const c = getCtx();
+          if (!c) return;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1400, c.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(600, c.currentTime + 0.06);
+          gain.gain.setValueAtTime(0.18, c.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.06);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start();
+          osc.stop(c.currentTime + 0.065);
+        },
+        playCard() {
+          if (!localSettings.sound) return;
+          const c = getCtx();
+          if (!c) return;
+          const bufferSize = c.sampleRate * 0.08;
+          const buffer = c.createBuffer(1, bufferSize, c.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.02));
+          }
+          const noise = c.createBufferSource();
+          noise.buffer = buffer;
+          const filter = c.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1200;
+          const gain = c.createGain();
+          gain.gain.value = 0.25;
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(c.destination);
+          noise.start();
+        },
+        // 清脆木板撞擊聲 (模擬棒球高速擊中木質九宮格板塊的共鳴)
+        playWoodHit() {
+          if (!localSettings.sound) return;
+          const c = getCtx();
+          if (!c) return;
+          const now = c.currentTime;
+
+          // 1. 木板共鳴主音 (高瞬態帶通敲擊)
+          const osc1 = c.createOscillator();
+          const gain1 = c.createGain();
+          osc1.type = 'triangle';
+          osc1.frequency.setValueAtTime(520, now);
+          osc1.frequency.exponentialRampToValueAtTime(165, now + 0.09);
+          gain1.gain.setValueAtTime(0.45, now);
+          gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+          osc1.connect(gain1);
+          gain1.connect(c.destination);
+          osc1.start(now);
+          osc1.stop(now + 0.1);
+
+          // 2. 清脆木紋高頻泛音
+          const osc2 = c.createOscillator();
+          const gain2 = c.createGain();
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(1280, now);
+          osc2.frequency.exponentialRampToValueAtTime(420, now + 0.045);
+          gain2.gain.setValueAtTime(0.28, now);
+          gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc2.connect(gain2);
+          gain2.connect(c.destination);
+          osc2.start(now);
+          osc2.stop(now + 0.055);
+
+          // 3. 瞬間撞擊瞬態噪音脈衝
+          const bufLen = Math.floor(c.sampleRate * 0.03);
+          const buf = c.createBuffer(1, bufLen, c.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.006));
+          }
+          const noise = c.createBufferSource();
+          noise.buffer = buf;
+          const filter = c.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1800;
+          filter.Q.value = 2.5;
+          const nGain = c.createGain();
+          nGain.gain.value = 0.4;
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(c.destination);
+          noise.start(now);
+        },
+        // 勝利/高倍數清亮和弦音效
+        playWin() {
+          if (!localSettings.sound) return;
+          const c = getCtx();
+          if (!c) return;
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, c.currentTime + idx * 0.065);
+            gain.gain.setValueAtTime(0.13, c.currentTime + idx * 0.065);
+            gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + idx * 0.065 + 0.26);
+            osc.connect(gain);
+            gain.connect(c.destination);
+            osc.start(c.currentTime + idx * 0.065);
+            osc.stop(c.currentTime + idx * 0.065 + 0.27);
+          });
+        },
+        // 歸零 / 爆牌低沉提示音效
+        playLose() {
+          if (!localSettings.sound) return;
+          const c = getCtx();
+          if (!c) return;
+          const now = c.currentTime;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.linearRampToValueAtTime(115, now + 0.28);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(now);
+          osc.stop(now + 0.31);
+        }
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 3. 擴充式遊戲大廳架構 & 遊戲玩法說明資料
+     * ============================================================================
+     */
+    const GAMES_CONFIG = [
+      {
+        id: 'baccarat',
+        name: '百家樂',
+        bgClass: 'bg-[#1e2d3d] hover:bg-[#25374a] border-[#334b63]',
+        accentClass: 'bg-sky-400/20 text-sky-300',
+        helpTitle: '百家樂 · 玩法與賠率',
+        helpHtml: `
+          <div class="space-y-2">
+            <p>每局倒數 <b>15秒</b> 下注，剩 3 秒停止下注後依標準補牌規則開牌。</p>
+            <div class="theme-elevated border rounded-xl p-2.5 space-y-1">
+              <div class="flex justify-between"><span>閒贏</span><b class="text-sky-400">1 : 1</b></div>
+              <div class="flex justify-between"><span>莊贏</span><b class="text-rose-400">1 : 0.95</b></div>
+              <div class="flex justify-between"><span>和局</span><b class="text-emerald-400">1 : 8</b></div>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 'blackjack',
+        name: '21點',
+        bgClass: 'bg-[#1d312c] hover:bg-[#243d37] border-[#315249]',
+        accentClass: 'bg-emerald-400/20 text-emerald-300',
+        helpTitle: '21點 · 玩法與賠率',
+        helpHtml: `
+          <div class="space-y-2">
+            <p>點數總和越接近 21 點且不爆牌即獲勝；A 可計為 1 或 11 點，莊家未滿 17 點必須要牌。</p>
+            <div class="theme-elevated border rounded-xl p-2.5 space-y-1">
+              <div class="flex justify-between"><span>黑傑克 (起手21點)</span><b class="text-amber-400">1 : 1.5</b></div>
+              <div class="flex justify-between"><span>一般獲勝</span><b class="text-emerald-400">1 : 1</b></div>
+              <div class="flex justify-between"><span>平手</span><b class="text-sky-400">退還本金</b></div>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 'baseball',
+        name: '超級棒球員',
+        bgClass: 'bg-[#33291e] hover:bg-[#3f3325] border-[#524230]',
+        accentClass: 'bg-amber-400/20 text-amber-300',
+        helpTitle: '超級棒球員 · 玩法與賠率',
+        helpHtml: `
+          <div class="space-y-2">
+            <p>下注後瞄準九宮格板塊投球，打中後翻開倍數（1秒後其餘格子同步揭曉）。</p>
+            <p>命中倍數後累積獎金即時乘算，可選擇<b>「收下」</b>結算離場，或<b>「繼續」</b>挑戰重新洗牌的下一輪；若擊中 <b>X</b> 則獎金歸零。</p>
+            <div class="theme-elevated border rounded-xl p-2.5 space-y-1.5">
+              <div class="font-bold text-amber-400">每局 9 格隨機配置：</div>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-slate-700 text-slate-200 font-bold">0.3x</span>
+                <span class="px-2 py-0.5 rounded bg-slate-700 text-slate-200 font-bold">0.5x</span>
+                <span class="px-2 py-0.5 rounded bg-sky-800 text-sky-200 font-bold">1x</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-800 text-emerald-200 font-bold">1.3x</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-700 text-emerald-100 font-bold">1.5x</span>
+                <span class="px-2 py-0.5 rounded bg-amber-600 text-white font-bold">2x</span>
+                <span class="px-2 py-0.5 rounded bg-rose-700 text-white font-bold">X 歸零 (必含1格)</span>
+              </div>
+            </div>
+          </div>
+        `
+      }
+    ];
+
+    function renderLobbyGames() {
+      const container = document.getElementById('games-grid');
+      container.innerHTML = GAMES_CONFIG.map(game => `
+        <button data-game-id="${game.id}"
+          class="lobby-game-btn ${game.bgClass} w-full border rounded-2xl px-6 py-6 flex items-center justify-between text-left transition-all duration-200 shadow-md active:scale-[0.98] group">
+          <span class="text-lg font-bold text-slate-100 tracking-wide">${game.name}</span>
+          <span class="${game.accentClass} px-3.5 py-1.5 rounded-xl text-xs font-bold tracking-wider group-hover:translate-x-0.5 transition-transform">
+            進入 &rarr;
+          </span>
+        </button>
+      `).join('');
+
+      container.querySelectorAll('.lobby-game-btn').forEach(btn => {
+        btn.addEventListener('click', () => enterGame(btn.dataset.gameId));
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 4. 介面切換、Toast 提示與主題設定
+     * ============================================================================
+     */
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800 text-white border-slate-600',
+        success: 'bg-emerald-800 text-white border-emerald-600',
+        error: 'bg-rose-800 text-white border-rose-600'
+      };
+      el.className = `${colors[type] || colors.info} border px-4 py-2 rounded-xl text-xs font-medium shadow-lg transition-opacity duration-300`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2200);
+    }
+
+    function applyTheme() {
+      const isLight = localSettings.theme === 'light';
+      document.body.classList.toggle('light-theme', isLight);
+      const darkBtn = document.getElementById('theme-dark-btn');
+      const lightBtn = document.getElementById('theme-light-btn');
+      if (isLight) {
+        lightBtn.classList.add('bg-slate-700', 'text-white');
+        darkBtn.classList.remove('bg-slate-700', 'text-white');
+      } else {
+        darkBtn.classList.add('bg-slate-700', 'text-white');
+        lightBtn.classList.remove('bg-slate-700', 'text-white');
+      }
+
+      const soundBtn = document.getElementById('toggle-sound-btn');
+      const soundKnob = document.getElementById('sound-knob');
+      if (localSettings.sound) {
+        soundBtn.classList.replace('bg-slate-500', 'bg-emerald-600');
+        soundKnob.style.left = '24px';
+      } else {
+        soundBtn.classList.replace('bg-emerald-600', 'bg-slate-500');
+        soundKnob.style.left = '2px';
+      }
+    }
+
+    function updateHeaderBalance() {
+      if (!currentUser || currentUser === 'ADMIN') return;
+      const bal = cloudUsers[currentUser]?.balance ?? 0;
+      document.getElementById('header-balance').textContent = `$${bal.toLocaleString()}`;
+    }
+
+    function switchMainView(viewId) {
+      ['view-login', 'view-admin', 'view-player-shell'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== viewId);
+      });
+    }
+
+    function enterGame(gameId) {
+      activeGame = gameId;
+      dropdown.classList.add('hidden');
+      chevron.style.transform = 'rotate(0deg)';
+
+      document.getElementById('player-lobby').classList.add('hidden');
+      document.getElementById('header-menu-wrapper').classList.add('hidden');
+      document.getElementById('header-game-nav').classList.remove('hidden');
+
+      document.getElementById('game-baccarat').classList.toggle('hidden', gameId !== 'baccarat');
+      document.getElementById('game-blackjack').classList.toggle('hidden', gameId !== 'blackjack');
+      document.getElementById('game-baseball').classList.toggle('hidden', gameId !== 'baseball');
+
+      if (gameId === 'baccarat') {
+        BaccaratGame.enter();
+      } else if (gameId === 'blackjack') {
+        BlackjackGame.init();
+      } else if (gameId === 'baseball') {
+        BaseballGame.init();
+      }
+    }
+
+    function exitGameToLobby() {
+      if (activeGame === 'baccarat') {
+        BaccaratGame.leave();
+      } else if (activeGame === 'blackjack') {
+        BlackjackGame.leave();
+      } else if (activeGame === 'baseball') {
+        BaseballGame.leave();
+      }
+      activeGame = null;
+      document.getElementById('game-baccarat').classList.add('hidden');
+      document.getElementById('game-blackjack').classList.add('hidden');
+      document.getElementById('game-baseball').classList.add('hidden');
+
+      document.getElementById('header-game-nav').classList.add('hidden');
+      document.getElementById('header-menu-wrapper').classList.remove('hidden');
+      document.getElementById('player-lobby').classList.remove('hidden');
+    }
+
+    document.getElementById('game-help-btn').addEventListener('click', () => {
+      if (!activeGame) return;
+      const cfg = GAMES_CONFIG.find(g => g.id === activeGame);
+      if (!cfg) return;
+      document.getElementById('help-modal-title').textContent = cfg.helpTitle;
+      document.getElementById('help-modal-content').innerHTML = cfg.helpHtml;
+      openModal('game-help');
+    });
+
+    /**
+     * ============================================================================
+     * 5. 登入與後台管理邏輯
+     * ============================================================================
+     */
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const acc = document.getElementById('login-username').value.trim();
+      const pwd = document.getElementById('login-password').value.trim();
+
+      if (acc === '0' && pwd === '0423') {
+        currentUser = 'ADMIN';
+        switchMainView('view-admin');
+        renderAdminPanel();
+        e.target.reset();
+        return;
+      }
+
+      if (!firebaseReady) {
+        showToast('雲端連線中，請稍候再試', 'info');
+        return;
+      }
+
+      if (cloudUsers[acc] && cloudUsers[acc].password === pwd) {
+        currentUser = acc;
+        document.getElementById('header-username').textContent = acc;
+        updateHeaderBalance();
+        renderLobbyGames();
+        exitGameToLobby();
+        switchMainView('view-player-shell');
+        e.target.reset();
+      } else {
+        showToast('帳號或密碼錯誤', 'error');
+      }
+    });
+
+    let adminChatExpanded = false;
+    document.getElementById('admin-chat-toggle').addEventListener('click', () => {
+      adminChatExpanded = !adminChatExpanded;
+      document.getElementById('admin-chat-body').classList.toggle('hidden', !adminChatExpanded);
+      document.getElementById('admin-chat-chevron').style.transform = adminChatExpanded ? 'rotate(180deg)' : 'rotate(0deg)';
+    });
+
+    let selectedAdminChatUser = null;
+    let pendingDeleteUser = null;
+
+    function openDeleteConfirmModal(username) {
+      pendingDeleteUser = username;
+      document.getElementById('confirm-delete-target').textContent = username;
+      openModal('confirm-delete');
+    }
+
+    function closeAllModals() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+      pendingDeleteUser = null;
+    }
+
+    document.getElementById('cancel-delete-btn').addEventListener('click', closeAllModals);
+
+    document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+      if (!pendingDeleteUser) return;
+      const target = pendingDeleteUser;
+      closeAllModals();
+      delete cloudUsers[target];
+      saveBackupUsers();
+      if (!offlineFallbackMode && auth.currentUser) {
+        try {
+          await deleteDoc(getUserDocRef(target));
+        } catch (err) {
+          showToast('雲端刪除異常', 'error');
+        }
+      }
+      if (selectedAdminChatUser === target) {
+        selectedAdminChatUser = null;
+        document.getElementById('admin-reply-input').disabled = true;
+        document.getElementById('admin-reply-btn').disabled = true;
+        document.getElementById('admin-chat-messages').innerHTML =
+          `<div class="theme-text-sub text-xs text-center py-8">請選擇左側玩家檢視訊息</div>`;
+      }
+      renderAdminPanel();
+      showToast(`已刪除 ${target}`);
+    });
+
+    function renderAdminPanel() {
+      const userListEl = document.getElementById('admin-user-list');
+      const userSelectEl = document.getElementById('fund-user-select');
+      const chatUsersEl = document.getElementById('admin-chat-users');
+      const chatBadgeEl = document.getElementById('admin-chat-badge');
+
+      const usernames = Object.keys(cloudUsers).sort();
+      const currentSelectedFund = userSelectEl.value;
+
+      userSelectEl.innerHTML = '<option value="">選擇帳號</option>' +
+        usernames.map(u => `<option value="${u}" ${u === currentSelectedFund ? 'selected' : ''}>${u}</option>`).join('');
+
+      if (usernames.length === 0) {
+        userListEl.innerHTML = `<tr><td colspan="4" class="py-4 text-center theme-text-sub text-xs">尚無玩家帳號</td></tr>`;
+      } else {
+        userListEl.innerHTML = usernames.map(u => {
+          const info = cloudUsers[u];
+          return `
+            <tr>
+              <td class="py-2.5 font-medium">${escapeHTML(u)}</td>
+              <td class="py-2.5 theme-text-sub">${escapeHTML(info.password)}</td>
+              <td class="py-2.5 font-bold text-amber-500">$${(info.balance || 0).toLocaleString()}</td>
+              <td class="py-2.5 text-right">
+                <button data-del-user="${escapeHTML(u)}" class="admin-del-btn px-2.5 py-1 rounded-lg bg-rose-700/85 hover:bg-rose-600 text-white text-xs transition">刪除</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        userListEl.querySelectorAll('.admin-del-btn').forEach(btn => {
+          btn.addEventListener('click', () => openDeleteConfirmModal(btn.dataset.delUser));
+        });
+      }
+
+      let anyUnread = false;
+      if (usernames.length === 0) {
+        chatUsersEl.innerHTML = `<div class="text-xs theme-text-sub p-2">無玩家</div>`;
+      } else {
+        chatUsersEl.innerHTML = usernames.map(u => {
+          const msgs = cloudUsers[u].messages || [];
+          const hasUnread = msgs.length > 0 && msgs[msgs.length - 1].sender === 'player';
+          if (hasUnread) anyUnread = true;
+          const isSelected = selectedAdminChatUser === u;
+          return `
+            <button data-chat-user="${escapeHTML(u)}"
+              class="admin-chat-user-btn w-full text-left px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition ${isSelected ? 'bg-slate-700 text-white' : 'hover:bg-slate-500/10'}">
+              <span>${escapeHTML(u)}</span>
+              ${hasUnread ? '<span class="w-2 h-2 rounded-full bg-rose-500"></span>' : ''}
+            </button>
+          `;
+        }).join('');
+
+        chatUsersEl.querySelectorAll('.admin-chat-user-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedAdminChatUser = btn.dataset.chatUser;
+            document.getElementById('admin-reply-input').disabled = false;
+            document.getElementById('admin-reply-btn').disabled = false;
+            renderAdminPanel();
+          });
+        });
+      }
+
+      chatBadgeEl.classList.toggle('hidden', !anyUnread);
+
+      if (selectedAdminChatUser && cloudUsers[selectedAdminChatUser]) {
+        renderAdminChatMessages(selectedAdminChatUser);
+      }
+    }
+
+    function renderAdminChatMessages(username) {
+      const box = document.getElementById('admin-chat-messages');
+      const msgs = cloudUsers[username]?.messages || [];
+      if (msgs.length === 0) {
+        box.innerHTML = `<div class="theme-text-sub text-xs text-center py-8">尚無對話紀錄</div>`;
+        return;
+      }
+      box.innerHTML = msgs.map(m => {
+        const isAdmin = m.sender === 'admin';
+        return `
+          <div class="flex flex-col ${isAdmin ? 'items-end' : 'items-start'}">
+            <span class="text-[10px] theme-text-sub mb-0.5">${isAdmin ? '後台' : escapeHTML(username)} · ${m.time}</span>
+            <div class="px-3 py-1.5 rounded-xl max-w-[80%] text-xs ${isAdmin ? 'bg-sky-700 text-white' : 'theme-elevated'}">
+              ${escapeHTML(m.text)}
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById('admin-create-user-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const acc = document.getElementById('new-user-acc').value.trim();
+      const pwd = document.getElementById('new-user-pwd').value.trim();
+      if (!acc || acc === '0' || acc.includes('/')) {
+        showToast('無效的帳號名稱', 'error');
+        return;
+      }
+      if (cloudUsers[acc]) {
+        showToast('帳號已存在', 'error');
+        return;
+      }
+      const newObj = { password: pwd, balance: 0, logs: [], messages: [] };
+      cloudUsers[acc] = newObj;
+      saveBackupUsers();
+      if (!offlineFallbackMode && auth.currentUser) {
+        try {
+          await setDoc(getUserDocRef(acc), newObj);
+        } catch (err) {
+          showToast('建立失敗，請確認雲端設定', 'error');
+          return;
+        }
+      }
+      e.target.reset();
+      renderAdminPanel();
+      showToast(`已建立帳號 ${acc}`, 'success');
+    });
+
+    document.getElementById('admin-fund-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const acc = document.getElementById('fund-user-select').value;
+      const amt = parseInt(document.getElementById('fund-amount').value, 10);
+      if (!acc || !cloudUsers[acc] || isNaN(amt) || amt === 0) return;
+
+      const currentBal = cloudUsers[acc].balance || 0;
+      const nextBal = Math.max(0, currentBal + amt);
+      await syncUserBalanceAndLog(acc, nextBal, '後台派發', amt);
+      e.target.reset();
+      renderAdminPanel();
+      showToast(`已更新 ${acc} 餘額`, 'success');
+    });
+
+    document.getElementById('admin-chat-reply-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!selectedAdminChatUser || !cloudUsers[selectedAdminChatUser]) return;
+      const input = document.getElementById('admin-reply-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const nextMsgs = [...(cloudUsers[selectedAdminChatUser].messages || []), {
+        sender: 'admin',
+        text,
+        time: getFormattedTime()
+      }];
+      cloudUsers[selectedAdminChatUser].messages = nextMsgs;
+      saveBackupUsers();
+      input.value = '';
+      renderAdminChatMessages(selectedAdminChatUser);
+
+      if (!offlineFallbackMode && auth.currentUser) {
+        try {
+          await updateDoc(getUserDocRef(selectedAdminChatUser), { messages: nextMsgs });
+        } catch (err) {
+          showToast('傳送失敗', 'error');
+        }
+      }
+    });
+
+    document.getElementById('admin-logout-btn').addEventListener('click', () => {
+      currentUser = null;
+      switchMainView('view-login');
+    });
+
+    /**
+     * ============================================================================
+     * 6. 玩家頂部下拉選單 & 彈窗
+     * ============================================================================
+     */
+    const dropdown = document.getElementById('user-dropdown');
+    const chevron = document.getElementById('menu-chevron');
+
+    document.getElementById('user-menu-trigger').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (activeGame !== null) return;
+      const isHidden = dropdown.classList.contains('hidden');
+      dropdown.classList.toggle('hidden', !isHidden);
+      chevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+    });
+
+    document.addEventListener('click', () => {
+      dropdown.classList.add('hidden');
+      chevron.style.transform = 'rotate(0deg)';
+    });
+
+    document.querySelectorAll('.menu-item').forEach(btn => {
+      btn.addEventListener('click', () => openModal(btn.dataset.modal));
+    });
+
+    function openModal(type) {
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+      ['modal-settings', 'modal-history', 'modal-support', 'modal-game-help', 'modal-confirm-delete'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(`modal-${type}`).classList.remove('hidden');
+
+      if (type === 'history') renderPlayerHistory();
+      if (type === 'support') renderPlayerChat();
+    }
+
+    document.querySelectorAll('.close-modal-btn').forEach(btn => {
+      btn.addEventListener('click', closeAllModals);
+    });
+
+    document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-backdrop') closeAllModals();
+    });
+
+    document.getElementById('toggle-sound-btn').addEventListener('click', () => {
+      localSettings.sound = !localSettings.sound;
+      saveLocalSettings();
+      applyTheme();
+    });
+
+    document.getElementById('theme-dark-btn').addEventListener('click', () => {
+      localSettings.theme = 'dark';
+      saveLocalSettings();
+      applyTheme();
+    });
+
+    document.getElementById('theme-light-btn').addEventListener('click', () => {
+      localSettings.theme = 'light';
+      saveLocalSettings();
+      applyTheme();
+    });
+
+    function renderPlayerHistory() {
+      const container = document.getElementById('history-list-container');
+      const logs = cloudUsers[currentUser]?.logs || [];
+      if (logs.length === 0) {
+        container.innerHTML = `<div class="text-center theme-text-sub text-xs py-8">尚無紀錄</div>`;
+        return;
+      }
+      container.innerHTML = logs.map(l => {
+        const isPos = l.amount >= 0;
+        const amtStr = isPos ? `+${l.amount}` : `${l.amount}`;
+        return `
+          <div class="theme-elevated border rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <span class="font-semibold text-xs">${escapeHTML(l.game)}</span>
+              <span class="text-xs theme-text-sub">${escapeHTML(l.time)}</span>
+            </div>
+            <span class="font-bold text-sm ${isPos ? 'text-emerald-500' : 'text-rose-500'}">${amtStr}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPlayerChat() {
+      const box = document.getElementById('player-chat-box');
+      const msgs = cloudUsers[currentUser]?.messages || [];
+      if (msgs.length === 0) {
+        box.innerHTML = `<div class="text-center theme-text-sub text-xs py-10">有問題請直接輸入傳送</div>`;
+        return;
+      }
+      box.innerHTML = msgs.map(m => {
+        const isMe = m.sender === 'player';
+        return `
+          <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+            <span class="text-[10px] theme-text-sub mb-0.5">${isMe ? '我' : '客服'} · ${m.time}</span>
+            <div class="px-3.5 py-2 rounded-2xl max-w-[80%] text-xs ${isMe ? 'bg-slate-700 text-white' : 'theme-elevated border'}">
+              ${escapeHTML(m.text)}
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById('player-chat-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!cloudUsers[currentUser]) return;
+      const input = document.getElementById('player-chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const nextMsgs = [...(cloudUsers[currentUser].messages || []), {
+        sender: 'player',
+        text,
+        time: getFormattedTime()
+      }];
+      cloudUsers[currentUser].messages = nextMsgs;
+      saveBackupUsers();
+      input.value = '';
+      renderPlayerChat();
+
+      if (!offlineFallbackMode && auth.currentUser) {
+        try {
+          await updateDoc(getUserDocRef(currentUser), { messages: nextMsgs });
+        } catch (err) {
+          showToast('傳送失敗', 'error');
+        }
+      }
+    });
+
+    function forcePlayerLogout() {
+      if (activeGame === 'baccarat') BaccaratGame.leave();
+      if (activeGame === 'blackjack') BlackjackGame.leave();
+      if (activeGame === 'baseball') BaseballGame.leave();
+      currentUser = null;
+      activeGame = null;
+      switchMainView('view-login');
+    }
+
+    document.getElementById('player-logout-btn').addEventListener('click', forcePlayerLogout);
+    document.getElementById('back-to-lobby-btn').addEventListener('click', exitGameToLobby);
+
+    function escapeHTML(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    /**
+     * ============================================================================
+     * 7. 撲克牌組與 3D 渲染元件 (支援安全延遲渲染正面內容，防開發者工具偷看暗牌)
+     * ============================================================================
+     */
+    const SUITS = [
+      { key: 'S', symbol: '♠', color: 'text-slate-900' },
+      { key: 'H', symbol: '♥', color: 'text-rose-600' },
+      { key: 'C', symbol: '♣', color: 'text-slate-900' },
+      { key: 'D', symbol: '♦', color: 'text-rose-600' }
+    ];
+    const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+    function createDeck(numDecks = 6) {
+      const deck = [];
+      for (let d = 0; d < numDecks; d++) {
+        for (const s of SUITS) {
+          for (let rIdx = 0; rIdx < RANKS.length; rIdx++) {
+            deck.push({
+              suit: s.symbol,
+              color: s.color,
+              rank: RANKS[rIdx],
+              num: rIdx + 1
+            });
+          }
+        }
+      }
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    function populateCardFrontHTML(frontEl, card) {
+      frontEl.className = `card-face card-front ${card.color}`;
+      frontEl.innerHTML = `
+        <div class="flex flex-col items-start leading-none">
+          <span class="text-xs sm:text-sm font-extrabold">${card.rank}</span>
+          <span class="text-[11px] sm:text-xs">${card.suit}</span>
+        </div>
+        <div class="text-center text-xl sm:text-2xl leading-none select-none opacity-90">${card.suit}</div>
+        <div class="flex flex-col items-end leading-none rotate-180">
+          <span class="text-xs sm:text-sm font-extrabold">${card.rank}</span>
+          <span class="text-[11px] sm:text-xs">${card.suit}</span>
+        </div>
+      `;
+    }
+
+    function createCardElement(card, faceUp = true, isLandscape = false) {
+      const scene = document.createElement('div');
+      scene.className = `playing-card-scene ${isLandscape ? 'landscape' : ''}`;
+
+      const inner = document.createElement('div');
+      inner.className = `playing-card-inner ${faceUp ? 'is-flipped' : ''}`;
+
+      const back = document.createElement('div');
+      back.className = 'card-face card-back';
+
+      const front = document.createElement('div');
+      front.className = 'card-face card-front';
+      // 只有真正翻開時才將點數寫入 DOM，蓋牌期間 DOM 內完全無點數資料
+      if (faceUp && card) {
+        populateCardFrontHTML(front, card);
+      }
+
+      inner.appendChild(back);
+      inner.appendChild(front);
+      scene.appendChild(inner);
+      return scene;
+    }
+
+    function flipCardElement(cardSceneEl, toFaceUp = true, cardData = null) {
+      const inner = cardSceneEl.querySelector('.playing-card-inner');
+      const front = cardSceneEl.querySelector('.card-front');
+      if (!inner) return;
+      if (toFaceUp) {
+        if (cardData && front) {
+          populateCardFrontHTML(front, cardData);
+        }
+        inner.classList.add('is-flipped');
+        AudioEngine.playCard();
+      } else {
+        inner.classList.remove('is-flipped');
+        // 蓋牌動畫完成後清空正面 DOM 内容
+        setTimeout(() => {
+          if (front && !inner.classList.contains('is-flipped')) {
+            front.innerHTML = '';
+          }
+        }, 300);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 8. 全裝置同步百家樂引擎 (標準大路：由左而右、同色由上而下)
+     * ============================================================================
+     */
+    const BaccaratGame = (() => {
+      let selectedChip = 10;
+      let bets = { player: 0, tie: 0, banker: 0 };
+      let currentCloudRound = null;
+      let tickInterval = null;
+      let advancingLock = false;
+      let actionLock = false;
+
+      let trackedRoundId = null;
+      let startBannerShown = false;
+      let stopBannerShown = false;
+      let revealStarted = false;
+      let settledRoundId = null;
+      let roundPEls = [];
+      let roundBEls = [];
+
+      function getBaccPoint(card) {
+        return card.num >= 10 ? 0 : card.num;
+      }
+
+      function calcHandTotal(cards) {
+        return cards.reduce((sum, c) => sum + getBaccPoint(c), 0) % 10;
+      }
+
+      function generateCompleteRoundData(nextRoundId, prevHistory) {
+        const deck = createDeck(8);
+        const pCards = [deck.pop(), deck.pop()];
+        const bCards = [deck.pop(), deck.pop()];
+
+        let pTotal = calcHandTotal(pCards);
+        let bTotal = calcHandTotal(bCards);
+
+        if (pTotal < 8 && bTotal < 8) {
+          let pThirdVal = null;
+          if (pTotal <= 5) {
+            const p3 = deck.pop();
+            pCards.push(p3);
+            pThirdVal = getBaccPoint(p3);
+          }
+
+          let bankerDraws = false;
+          if (pThirdVal === null) {
+            if (bTotal <= 5) bankerDraws = true;
+          } else {
+            if (bTotal <= 2) bankerDraws = true;
+            else if (bTotal === 3 && pThirdVal !== 8) bankerDraws = true;
+            else if (bTotal === 4 && [2, 3, 4, 5, 6, 7].includes(pThirdVal)) bankerDraws = true;
+            else if (bTotal === 5 && [4, 5, 6, 7].includes(pThirdVal)) bankerDraws = true;
+            else if (bTotal === 6 && [6, 7].includes(pThirdVal)) bankerDraws = true;
+          }
+
+          if (bankerDraws) {
+            bCards.push(deck.pop());
+          }
+        }
+
+        const pFinal = calcHandTotal(pCards);
+        const bFinal = calcHandTotal(bCards);
+        let winner = 'T';
+        if (bFinal > pFinal) winner = 'B';
+        else if (pFinal > bFinal) winner = 'P';
+
+        const totalCardsCount = pCards.length + bCards.length;
+        const dealDurationMs = totalCardsCount === 4 ? 2200 : (totalCardsCount === 5 ? 2800 : 3400);
+        const now = Date.now();
+        const betDurationMs = 15000;
+        const preDealDelayMs = 500;
+        const postRoundDelayMs = 1000;
+
+        return {
+          roundId: nextRoundId,
+          startTime: now,
+          betEndTime: now + betDurationMs,
+          revealStartTime: now + betDurationMs + preDealDelayMs,
+          nextRoundTime: now + betDurationMs + preDealDelayMs + dealDurationMs + postRoundDelayMs,
+          pCards,
+          bCards,
+          pFinal,
+          bFinal,
+          winner,
+          roadHistory: prevHistory.slice(-72)
+        };
+      }
+
+      async function tryAdvanceGlobalRound(expectedCurrentRoundId, completedWinner = null) {
+        if (offlineFallbackMode || !auth.currentUser) {
+          const prevHist = currentCloudRound ? [...(currentCloudRound.roadHistory || [])] : [];
+          if (completedWinner) prevHist.push(completedWinner);
+          onCloudStateUpdate(generateCompleteRoundData((expectedCurrentRoundId || 0) + 1, prevHist));
+          return;
+        }
+        if (advancingLock) return;
+        advancingLock = true;
+        try {
+          await runTransaction(firestore, async (tx) => {
+            const snap = await tx.get(globalBaccDocRef);
+            if (!snap.exists()) {
+              const firstRound = generateCompleteRoundData(1, []);
+              tx.set(globalBaccDocRef, firstRound);
+              return;
+            }
+            const data = snap.data();
+            if (data.roundId === expectedCurrentRoundId) {
+              const nextHistory = [...(data.roadHistory || [])];
+              if (completedWinner) nextHistory.push(completedWinner);
+              const nextRound = generateCompleteRoundData(data.roundId + 1, nextHistory);
+              tx.set(globalBaccDocRef, nextRound);
+            }
+          });
+        } catch (err) {
+          // 其他裝置搶先寫入時安全略過
+        } finally {
+          advancingLock = false;
+        }
+      }
+
+      function showBanner(text, colorClass) {
+        const overlay = document.getElementById('bacc-banner-overlay');
+        overlay.innerHTML = `
+          <div class="banner-anim px-5 py-2 rounded-2xl bg-black/75 border border-white/20 backdrop-blur-md shadow-xl">
+            <span class="${colorClass} font-bold text-lg sm:text-xl tracking-widest">${text}</span>
+          </div>
+        `;
+      }
+
+      function updateBetUI() {
+        document.getElementById('bacc-bet-player').textContent = `$${bets.player}`;
+        document.getElementById('bacc-bet-tie').textContent = `$${bets.tie}`;
+        document.getElementById('bacc-bet-banker').textContent = `$${bets.banker}`;
+      }
+
+      function onCloudStateUpdate(data) {
+        currentCloudRound = data;
+        if (trackedRoundId !== data.roundId) {
+          trackedRoundId = data.roundId;
+          startBannerShown = false;
+          stopBannerShown = false;
+          revealStarted = false;
+          bets = { player: 0, tie: 0, banker: 0 };
+          updateBetUI();
+
+          renderBigRoad(data.roadHistory || []);
+
+          const pContainer = document.getElementById('bacc-player-cards');
+          const bContainer = document.getElementById('bacc-banker-cards');
+          pContainer.innerHTML = '';
+          bContainer.innerHTML = '';
+          document.getElementById('bacc-player-score').textContent = '0';
+          document.getElementById('bacc-banker-score').textContent = '0';
+
+          roundPEls = [
+            createCardElement(null, false, false),
+            createCardElement(null, false, false)
+          ];
+          roundBEls = [
+            createCardElement(null, false, false),
+            createCardElement(null, false, false)
+          ];
+
+          roundPEls.forEach(el => pContainer.appendChild(el));
+          roundBEls.forEach(el => bContainer.appendChild(el));
+          if (activeGame === 'baccarat') AudioEngine.playCard();
+        }
+        syncClockTick();
+      }
+
+      function syncClockTick() {
+        if (!currentCloudRound) return;
+        const r = currentCloudRound;
+        const now = Date.now();
+
+        if (now >= r.nextRoundTime) {
+          tryAdvanceGlobalRound(r.roundId, r.winner);
+          return;
+        }
+
+        if (activeGame !== 'baccarat') return;
+
+        if (now < r.betEndTime) {
+          const remainSec = Math.ceil((r.betEndTime - now) / 1000);
+          document.getElementById('bacc-timer-text').textContent = `${remainSec}s`;
+
+          if (!startBannerShown && (now - r.startTime) < 1500) {
+            startBannerShown = true;
+            showBanner('開始下注', 'text-emerald-400');
+          }
+
+          if (remainSec > 3) {
+            document.getElementById('bacc-timer-dot').className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          } else {
+            document.getElementById('bacc-timer-dot').className = 'w-2 h-2 rounded-full bg-rose-500';
+            if (!stopBannerShown) {
+              stopBannerShown = true;
+              showBanner('停止下注', 'text-rose-500');
+            }
+          }
+          return;
+        }
+
+        document.getElementById('bacc-timer-text').textContent = '0s';
+        document.getElementById('bacc-timer-dot').className = 'w-2 h-2 rounded-full bg-rose-500';
+        if (!stopBannerShown) {
+          stopBannerShown = true;
+          showBanner('停止下注', 'text-rose-500');
+        }
+
+        if (now >= r.revealStartTime && !revealStarted) {
+          revealStarted = true;
+          playRevealSequence(r);
+        }
+      }
+
+      function playRevealSequence(r) {
+        const pContainer = document.getElementById('bacc-player-cards');
+        const bContainer = document.getElementById('bacc-banker-cards');
+        const pCards = r.pCards;
+        const bCards = r.bCards;
+
+        setTimeout(() => {
+          if (activeGame !== 'baccarat' || trackedRoundId !== r.roundId) return;
+          flipCardElement(roundPEls[0], true, pCards[0]);
+          document.getElementById('bacc-player-score').textContent = getBaccPoint(pCards[0]);
+        }, 100);
+
+        setTimeout(() => {
+          if (activeGame !== 'baccarat' || trackedRoundId !== r.roundId) return;
+          flipCardElement(roundBEls[0], true, bCards[0]);
+          document.getElementById('bacc-banker-score').textContent = getBaccPoint(bCards[0]);
+        }, 400);
+
+        setTimeout(() => {
+          if (activeGame !== 'baccarat' || trackedRoundId !== r.roundId) return;
+          flipCardElement(roundPEls[1], true, pCards[1]);
+          document.getElementById('bacc-player-score').textContent = calcHandTotal([pCards[0], pCards[1]]);
+        }, 700);
+
+        setTimeout(() => {
+          if (activeGame !== 'baccarat' || trackedRoundId !== r.roundId) return;
+          flipCardElement(roundBEls[1], true, bCards[1]);
+          document.getElementById('bacc-banker-score').textContent = calcHandTotal([bCards[0], bCards[1]]);
+        }, 1000);
+
+        let delay = 1400;
+
+        if (pCards.length === 3) {
+          setTimeout(() => {
+            if (activeGame !== 'baccarat' || trackedRoundId !== r.roundId) return;
+            const p3El = createCardElement(null, false, true);
+            pContainer.appendChild(p3El);
+            setTimeout(() => {
+              flipCardElement(p3El, true, pCards[2]);
+              document.getElementById('bacc-player-score').textContent = r.pFinal;
+            }, 80);
+          }, delay);
+          delay += 550;
+        }
+
+        if (bCards.length === 3) {
+          setTimeout(() => {
+            if (activeGame !== 'baccarat' || trackedRoundId !== r.roundId) return;
+            const b3El = createCardElement(null, false, true);
+            bContainer.appendChild(b3El);
+            setTimeout(() => {
+              flipCardElement(b3El, true, bCards[2]);
+              document.getElementById('bacc-banker-score').textContent = r.bFinal;
+            }, 80);
+          }, delay);
+          delay += 550;
+        }
+
+        setTimeout(() => {
+          if (activeGame !== 'baccarat' || trackedRoundId !== r.roundId) return;
+          let label = '和局';
+          let color = 'text-emerald-400';
+          if (r.winner === 'B') {
+            label = `莊贏 (${r.bFinal}點)`;
+            color = 'text-rose-400';
+          } else if (r.winner === 'P') {
+            label = `閒贏 (${r.pFinal}點)`;
+            color = 'text-sky-400';
+          }
+          showBanner(label, color);
+
+          renderBigRoad([...(r.roadHistory || []), r.winner]);
+
+          if (settledRoundId !== r.roundId) {
+            settledRoundId = r.roundId;
+            const totalBet = bets.player + bets.tie + bets.banker;
+            if (totalBet > 0 && currentUser && cloudUsers[currentUser]) {
+              let payout = 0;
+              if (r.winner === 'B') {
+                payout += Math.floor(bets.banker * 1.95);
+              } else if (r.winner === 'P') {
+                payout += bets.player * 2;
+              } else if (r.winner === 'T') {
+                payout += bets.tie * 9 + bets.player + bets.banker;
+              }
+              const nextBal = (cloudUsers[currentUser].balance || 0) + payout;
+              const net = payout - totalBet;
+              if (net > 0) AudioEngine.playWin();
+              syncUserBalanceAndLog(currentUser, nextBal, '百家樂', net);
+              updateHeaderBalance();
+            }
+          }
+        }, delay);
+      }
+
+      // 標準百家樂大路：由左而右開新欄、同色由上而下排列
+      function renderBigRoad(historyList) {
+        const container = document.getElementById('bacc-big-road');
+        let bCount = 0, pCount = 0, tCount = 0;
+        historyList.forEach(w => {
+          if (w === 'B') bCount++;
+          else if (w === 'P') pCount++;
+          else if (w === 'T') tCount++;
+        });
+        document.getElementById('road-stat-b').textContent = bCount;
+        document.getElementById('road-stat-p').textContent = pCount;
+        document.getElementById('road-stat-t').textContent = tCount;
+
+        const MAX_ROWS = 6;
+        const grid = {};
+        let curCol = 0;
+        let curRow = 0;
+        let lastWinner = null;
+        let colStartCol = 0;
+
+        for (const item of historyList) {
+          if (item === 'T') {
+            if (lastWinner !== null && grid[`${curCol},${curRow}`]) {
+              grid[`${curCol},${curRow}`].ties++;
+            } else if (!grid['0,0']) {
+              grid['0,0'] = { type: 'T', ties: 1 };
+            }
+            continue;
+          }
+
+          if (lastWinner === null) {
+            curCol = 0;
+            curRow = 0;
+            colStartCol = 0;
+          } else if (item === lastWinner) {
+            if (curRow + 1 < MAX_ROWS && !grid[`${curCol},${curRow + 1}`]) {
+              curRow++;
+            } else {
+              curCol++;
+            }
+          } else {
+            colStartCol++;
+            curCol = colStartCol;
+            curRow = 0;
+            while (grid[`${curCol},${curRow}`]) {
+              curCol++;
+              colStartCol = curCol;
+            }
+          }
+
+          grid[`${curCol},${curRow}`] = { type: item, ties: 0 };
+          lastWinner = item;
+        }
+
+        const totalCols = Math.max(16, colStartCol + 4);
+        let html = '';
+        for (let c = 0; c < totalCols; c++) {
+          for (let r = 0; r < MAX_ROWS; r++) {
+            const cell = grid[`${c},${r}`];
+            if (!cell) {
+              html += `<div class="road-cell"></div>`;
+            } else {
+              let ring = '';
+              if (cell.type === 'B') {
+                ring = `<span class="w-3.5 h-3.5 rounded-full border-[2.5px] border-rose-500"></span>`;
+              } else if (cell.type === 'P') {
+                ring = `<span class="w-3.5 h-3.5 rounded-full border-[2.5px] border-sky-400"></span>`;
+              } else {
+                ring = `<span class="w-3.5 h-3.5 rounded-full border-[2.5px] border-emerald-400"></span>`;
+              }
+              const tieSlash = cell.ties > 0
+                ? `<span class="absolute w-4 h-[2px] bg-emerald-400 -rotate-45"></span>`
+                : '';
+              html += `<div class="road-cell">${ring}${tieSlash}</div>`;
+            }
+          }
+        }
+        container.innerHTML = html;
+        container.scrollLeft = container.scrollWidth;
+      }
+
+      document.querySelectorAll('#bacc-chip-rack .casino-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('#bacc-chip-rack .casino-chip').forEach(c => c.classList.remove('chip-selected'));
+          chip.classList.add('chip-selected');
+          selectedChip = parseInt(chip.dataset.val, 10);
+          AudioEngine.playChip();
+        });
+      });
+
+      document.querySelectorAll('.bacc-bet-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (actionLock || !currentCloudRound) return;
+          const remainSec = Math.ceil((currentCloudRound.betEndTime - Date.now()) / 1000);
+          if (remainSec <= 3) {
+            showToast('目前非下注時間', 'error');
+            return;
+          }
+          const userObj = cloudUsers[currentUser];
+          if (!userObj || (userObj.balance || 0) < selectedChip) {
+            showToast('餘額不足', 'error');
+            return;
+          }
+          actionLock = true;
+          const zone = btn.dataset.betZone;
+          const nextBal = userObj.balance - selectedChip;
+          bets[zone] += selectedChip;
+          syncUserBalanceAndLog(currentUser, nextBal);
+          updateHeaderBalance();
+          updateBetUI();
+          AudioEngine.playChip();
+          setTimeout(() => { actionLock = false; }, 60);
+        });
+      });
+
+      document.getElementById('bacc-clear-bet').addEventListener('click', () => {
+        if (actionLock || !currentCloudRound) return;
+        const remainSec = Math.ceil((currentCloudRound.betEndTime - Date.now()) / 1000);
+        if (remainSec <= 3) return;
+        const refund = bets.player + bets.tie + bets.banker;
+        if (refund > 0 && cloudUsers[currentUser]) {
+          actionLock = true;
+          const nextBal = (cloudUsers[currentUser].balance || 0) + refund;
+          bets = { player: 0, tie: 0, banker: 0 };
+          syncUserBalanceAndLog(currentUser, nextBal);
+          updateHeaderBalance();
+          updateBetUI();
+          AudioEngine.playChip();
+          setTimeout(() => { actionLock = false; }, 60);
+        }
+      });
+
+      return {
+        enter() {
+          if (tickInterval) clearInterval(tickInterval);
+          if (currentCloudRound) {
+            const r = currentCloudRound;
+            trackedRoundId = null;
+            onCloudStateUpdate(r);
+          } else {
+            tryAdvanceGlobalRound(0);
+          }
+          tickInterval = setInterval(syncClockTick, 200);
+        },
+        leave() {
+          if (tickInterval) clearInterval(tickInterval);
+          tickInterval = null;
+          if (currentCloudRound && Date.now() < currentCloudRound.betEndTime) {
+            const refund = bets.player + bets.tie + bets.banker;
+            if (refund > 0 && currentUser && cloudUsers[currentUser]) {
+              const nextBal = (cloudUsers[currentUser].balance || 0) + refund;
+              bets = { player: 0, tie: 0, banker: 0 };
+              syncUserBalanceAndLog(currentUser, nextBal);
+              updateHeaderBalance();
+            }
+          }
+        },
+        startLocalFallbackLoop() {
+          if (!currentCloudRound) {
+            tryAdvanceGlobalRound(0);
+          }
+        },
+        onCloudStateUpdate,
+        tryAdvanceGlobalRound
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 9. 21點 (Blackjack) 完整邏輯 (閉包防偷看暗牌 + 防連點鎖 + 開獎後自動蓋牌重置)
+     * ============================================================================
+     */
+    const BlackjackGame = (() => {
+      // 閉包私有變數：不掛載至 window，且暗牌未翻開前 DOM 內無點數資料
+      let deck = [];
+      let state = 'BETTING'; // 'BETTING' | 'DEALING' | 'PLAYING' | 'DEALER_TURN' | 'SETTLING'
+      let currentBet = 0;
+      let playerHand = [];
+      let dealerHand = [];
+      let dealerHoleCardEl = null;
+      let autoResetTimer = null;
+
+      function calcBJScore(hand) {
+        let total = 0;
+        let aces = 0;
+        for (const c of hand) {
+          if (c.num === 1) {
+            aces++;
+            total += 11;
+          } else if (c.num >= 10) {
+            total += 10;
+          } else {
+            total += c.num;
+          }
+        }
+        while (total > 21 && aces > 0) {
+          total -= 10;
+          aces--;
+        }
+        return total;
+      }
+
+      function setBanner(text, colorClass = '') {
+        const el = document.getElementById('bj-status-banner');
+        el.className = `px-4 py-1.5 rounded-full theme-elevated border text-xs font-bold tracking-wide inline-block ${colorClass}`;
+        el.textContent = text;
+      }
+
+      function updateUIControls() {
+        document.getElementById('bj-current-bet').textContent = `$${currentBet}`;
+        document.getElementById('bj-controls-betting').classList.toggle('hidden', state !== 'BETTING');
+        document.getElementById('bj-controls-playing').classList.toggle('hidden', state !== 'PLAYING');
+        document.getElementById('bj-clear-bet').classList.toggle('invisible', state !== 'BETTING');
+
+        const doubleBtn = document.getElementById('bj-double-btn');
+        const canDouble = state === 'PLAYING' && playerHand.length === 2 && ((cloudUsers[currentUser]?.balance || 0) >= currentBet);
+        doubleBtn.disabled = !canDouble;
+      }
+
+      function resetTable() {
+        if (autoResetTimer) {
+          clearTimeout(autoResetTimer);
+          autoResetTimer = null;
+        }
+        state = 'BETTING';
+        currentBet = 0;
+        playerHand = [];
+        dealerHand = [];
+        dealerHoleCardEl = null;
+        document.getElementById('bj-dealer-cards').innerHTML = '';
+        document.getElementById('bj-player-cards').innerHTML = '';
+        document.getElementById('bj-dealer-score').textContent = '-';
+        document.getElementById('bj-player-score').textContent = '0';
+        setBanner('請點擊下方籌碼下注');
+        updateUIControls();
+      }
+
+      // 開獎結束後，將桌面所有牌蓋回背面並清空重置，避免一直掀著
+      function coverCardsAndResetAfterRound() {
+        if (autoResetTimer) clearTimeout(autoResetTimer);
+        autoResetTimer = setTimeout(() => {
+          if (activeGame !== 'blackjack') {
+            resetTable();
+            return;
+          }
+          const allCards = document.querySelectorAll('#bj-dealer-cards .playing-card-scene, #bj-player-cards .playing-card-scene');
+          allCards.forEach(el => flipCardElement(el, false));
+          if (allCards.length > 0) AudioEngine.playCard();
+
+          autoResetTimer = setTimeout(() => {
+            resetTable();
+          }, 520);
+        }, 1600);
+      }
+
+      function startDeal() {
+        if (state !== 'BETTING') return;
+        if (currentBet <= 0) {
+          showToast('請先點擊籌碼下注', 'error');
+          return;
+        }
+        if (deck.length < 20) deck = createDeck(6);
+
+        state = 'DEALING';
+        updateUIControls();
+
+        playerHand = [deck.pop(), deck.pop()];
+        dealerHand = [deck.pop(), deck.pop()];
+
+        const dContainer = document.getElementById('bj-dealer-cards');
+        const pContainer = document.getElementById('bj-player-cards');
+        dContainer.innerHTML = '';
+        pContainer.innerHTML = '';
+
+        // 暗牌不傳入真實卡牌資料至 DOM
+        const p1 = createCardElement(null, false);
+        const d1 = createCardElement(null, false);
+        const p2 = createCardElement(null, false);
+        const d2 = createCardElement(null, false);
+        dealerHoleCardEl = d2;
+
+        pContainer.appendChild(p1);
+        dContainer.appendChild(d1);
+        pContainer.appendChild(p2);
+        dContainer.appendChild(d2);
+
+        setBanner('發牌中...');
+
+        setTimeout(() => flipCardElement(p1, true, playerHand[0]), 100);
+        setTimeout(() => flipCardElement(d1, true, dealerHand[0]), 300);
+        setTimeout(() => {
+          flipCardElement(p2, true, playerHand[1]);
+          const pScore = calcBJScore(playerHand);
+          const dUpScore = calcBJScore([dealerHand[0]]);
+          document.getElementById('bj-player-score').textContent = pScore;
+          document.getElementById('bj-dealer-score').textContent = `${dUpScore} + ?`;
+
+          if (pScore === 21) {
+            state = 'DEALER_TURN';
+            updateUIControls();
+            setTimeout(() => resolveDealerAndSettle(true), 500);
+          } else {
+            state = 'PLAYING';
+            setBanner('請選擇操作');
+            updateUIControls();
+          }
+        }, 500);
+      }
+
+      function hit() {
+        if (state !== 'PLAYING') return;
+        state = 'DEALING'; // 動畫期間鎖定按鈕防連點
+        updateUIControls();
+
+        const card = deck.pop();
+        playerHand.push(card);
+        const cardEl = createCardElement(null, false);
+        document.getElementById('bj-player-cards').appendChild(cardEl);
+
+        setTimeout(() => {
+          flipCardElement(cardEl, true, card);
+          const pScore = calcBJScore(playerHand);
+          document.getElementById('bj-player-score').textContent = pScore;
+
+          if (pScore > 21) {
+            state = 'DEALER_TURN';
+            updateUIControls();
+            if (dealerHoleCardEl) flipCardElement(dealerHoleCardEl, true, dealerHand[1]);
+            document.getElementById('bj-dealer-score').textContent = calcBJScore(dealerHand);
+            setTimeout(() => endRound('BUST'), 450);
+          } else if (pScore === 21) {
+            state = 'DEALER_TURN';
+            updateUIControls();
+            resolveDealerAndSettle(false);
+          } else {
+            state = 'PLAYING';
+            updateUIControls();
+          }
+        }, 120);
+      }
+
+      function stand() {
+        if (state !== 'PLAYING') return;
+        state = 'DEALER_TURN';
+        updateUIControls();
+        resolveDealerAndSettle(false);
+      }
+
+      function doubleDown() {
+        if (state !== 'PLAYING' || playerHand.length !== 2) return;
+        const userObj = cloudUsers[currentUser];
+        if (!userObj || (userObj.balance || 0) < currentBet) return;
+
+        state = 'DEALER_TURN';
+        updateUIControls();
+
+        const nextBal = userObj.balance - currentBet;
+        currentBet *= 2;
+        syncUserBalanceAndLog(currentUser, nextBal);
+        updateHeaderBalance();
+        document.getElementById('bj-current-bet').textContent = `$${currentBet}`;
+        AudioEngine.playChip();
+
+        const card = deck.pop();
+        playerHand.push(card);
+        const cardEl = createCardElement(null, false);
+        document.getElementById('bj-player-cards').appendChild(cardEl);
+
+        setTimeout(() => {
+          flipCardElement(cardEl, true, card);
+          const pScore = calcBJScore(playerHand);
+          document.getElementById('bj-player-score').textContent = pScore;
+          if (pScore > 21) {
+            if (dealerHoleCardEl) flipCardElement(dealerHoleCardEl, true, dealerHand[1]);
+            document.getElementById('bj-dealer-score').textContent = calcBJScore(dealerHand);
+            setTimeout(() => endRound('BUST'), 450);
+          } else {
+            setTimeout(() => resolveDealerAndSettle(false), 450);
+          }
+        }, 120);
+      }
+
+      function resolveDealerAndSettle(isNaturalBJ) {
+        if (dealerHoleCardEl) {
+          flipCardElement(dealerHoleCardEl, true, dealerHand[1]);
+        }
+        let dScore = calcBJScore(dealerHand);
+        document.getElementById('bj-dealer-score').textContent = dScore;
+
+        const dContainer = document.getElementById('bj-dealer-cards');
+
+        function dealerDrawStep() {
+          dScore = calcBJScore(dealerHand);
+          if (!isNaturalBJ && dScore < 17) {
+            const newCard = deck.pop();
+            dealerHand.push(newCard);
+            const el = createCardElement(null, false);
+            dContainer.appendChild(el);
+            setTimeout(() => {
+              flipCardElement(el, true, newCard);
+              document.getElementById('bj-dealer-score').textContent = calcBJScore(dealerHand);
+              setTimeout(dealerDrawStep, 500);
+            }, 100);
+          } else {
+            const pScore = calcBJScore(playerHand);
+            if (isNaturalBJ && dScore === 21 && dealerHand.length === 2) {
+              endRound('PUSH');
+            } else if (isNaturalBJ) {
+              endRound('BLACKJACK');
+            } else if (dScore > 21 || pScore > dScore) {
+              endRound('WIN');
+            } else if (pScore < dScore) {
+              endRound('LOSE');
+            } else {
+              endRound('PUSH');
+            }
+          }
+        }
+
+        setTimeout(dealerDrawStep, 550);
+      }
+
+      function endRound(outcome) {
+        state = 'SETTLING';
+        let payout = 0;
+        if (outcome === 'BLACKJACK') {
+          payout = Math.floor(currentBet * 2.5);
+          setBanner('BLACKJACK 獲勝！', 'text-amber-400');
+          AudioEngine.playWin();
+        } else if (outcome === 'WIN') {
+          payout = currentBet * 2;
+          setBanner('玩家獲勝！', 'text-emerald-400');
+          AudioEngine.playWin();
+        } else if (outcome === 'PUSH') {
+          payout = currentBet;
+          setBanner('平手退還', 'text-sky-300');
+        } else if (outcome === 'BUST') {
+          setBanner('爆牌，莊家勝', 'text-rose-400');
+          AudioEngine.playLose();
+        } else {
+          setBanner('莊家獲勝', 'text-rose-400');
+          AudioEngine.playLose();
+        }
+
+        if (currentUser && cloudUsers[currentUser]) {
+          const nextBal = (cloudUsers[currentUser].balance || 0) + payout;
+          const net = payout - currentBet;
+          syncUserBalanceAndLog(currentUser, nextBal, net !== 0 ? '21點' : null, net);
+          updateHeaderBalance();
+        }
+
+        currentBet = 0;
+        updateUIControls();
+        coverCardsAndResetAfterRound();
+      }
+
+      document.querySelectorAll('#bj-chip-rack .casino-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          if (state !== 'BETTING') {
+            showToast('牌局進行中無法加注', 'error');
+            return;
+          }
+          const val = parseInt(chip.dataset.val, 10);
+          const userObj = cloudUsers[currentUser];
+          if (!userObj || (userObj.balance || 0) < val) {
+            showToast('餘額不足', 'error');
+            return;
+          }
+          const nextBal = userObj.balance - val;
+          currentBet += val;
+          syncUserBalanceAndLog(currentUser, nextBal);
+          updateHeaderBalance();
+          updateUIControls();
+          AudioEngine.playChip();
+        });
+      });
+
+      document.getElementById('bj-clear-bet').addEventListener('click', () => {
+        if (state !== 'BETTING' || currentBet === 0) return;
+        if (cloudUsers[currentUser]) {
+          const nextBal = (cloudUsers[currentUser].balance || 0) + currentBet;
+          currentBet = 0;
+          syncUserBalanceAndLog(currentUser, nextBal);
+          updateHeaderBalance();
+          updateUIControls();
+          AudioEngine.playChip();
+        }
+      });
+
+      document.getElementById('bj-deal-btn').addEventListener('click', startDeal);
+      document.getElementById('bj-hit-btn').addEventListener('click', hit);
+      document.getElementById('bj-stand-btn').addEventListener('click', stand);
+      document.getElementById('bj-double-btn').addEventListener('click', doubleDown);
+
+      return {
+        init() {
+          if (deck.length < 20) deck = createDeck(6);
+          resetTable();
+        },
+        leave() {
+          if (state === 'BETTING' && currentBet > 0 && currentUser && cloudUsers[currentUser]) {
+            const nextBal = (cloudUsers[currentUser].balance || 0) + currentBet;
+            syncUserBalanceAndLog(currentUser, nextBal);
+            updateHeaderBalance();
+          }
+          resetTable();
+        }
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 10. 超級棒球員 (3D 投球 + 清脆木板擊球聲 + 防偷看閉包 + 開獎後自動蓋回)
+     * ============================================================================
+     */
+    const BaseballGame = (() => {
+      // 嚴格指定賠率池 (僅含 0.3x, 0.5x, 1x, 1.3x, 1.5x, 2x 與必含1個 X 歸零)
+      const ALLOWED_MULTIPLIERS = [0.3, 0.5, 1, 1.3, 1.5, 2];
+
+      // 閉包私有狀態：板塊倍數在未翻開前絕不寫入 DOM，防止透過檢查元素偷看
+      let state = 'BETTING'; // 'BETTING' | 'READY_TO_THROW' | 'THROWING' | 'REVEALING' | 'DECISION' | 'RESETTING'
+      let baseBet = 0;
+      let currentPot = 0;
+      let roundNum = 1;
+      let boardValues = []; // 長度 9，元素為數字或 'X'
+      let tileElements = [];
+      let autoCoverTimer = null;
+
+      function generateBoardValues() {
+        const arr = ['X']; // 每次必定包含 1 個歸零
+        for (let i = 0; i < 8; i++) {
+          const randMul = ALLOWED_MULTIPLIERS[Math.floor(Math.random() * ALLOWED_MULTIPLIERS.length)];
+          arr.push(randMul);
+        }
+        // Fisher-Yates 洗牌隨機分配位置
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function renderCoveredGrid() {
+        const gridEl = document.getElementById('bb-grid');
+        gridEl.innerHTML = '';
+        tileElements = [];
+
+        for (let i = 0; i < 9; i++) {
+          const scene = document.createElement('div');
+          scene.className = 'bb-tile-scene';
+          scene.dataset.idx = i;
+
+          const inner = document.createElement('div');
+          inner.className = 'bb-tile-inner';
+
+          // 正面：蓋住狀態（黃底藍字 1~9 號）
+          const front = document.createElement('div');
+          front.className = 'bb-tile-face bb-tile-front';
+          front.innerHTML = `
+            <span class="text-2xl sm:text-3xl font-black tracking-tighter leading-none">${i + 1}</span>
+            <span class="text-[8px] font-extrabold opacity-60 mt-0.5">TARGET</span>
+          `;
+
+          // 背面：未翻開前完全不渲染倍數文字
+          const back = document.createElement('div');
+          back.className = 'bb-tile-face bb-tile-back bg-slate-800';
+
+          inner.appendChild(front);
+          inner.appendChild(back);
+          scene.appendChild(inner);
+          gridEl.appendChild(scene);
+          tileElements.push(scene);
+
+          // 滑鼠移動或觸控瞄準準心
+          scene.addEventListener('mouseenter', (e) => moveCrosshairToEl(scene));
+          scene.addEventListener('touchstart', (e) => {
+            if (state === 'READY_TO_THROW') moveCrosshairToEl(scene);
+          }, { passive: true });
+
+          // 點擊板塊投球（確保 100% 命中目標格，無空揮）
+          scene.addEventListener('click', () => handleTileThrow(i));
+        }
+      }
+
+      function populateTileBack(idx, val) {
+        const back = tileElements[idx]?.querySelector('.bb-tile-back');
+        if (!back) return;
+        if (val === 'X') {
+          back.className = 'bb-tile-face bb-tile-back bg-gradient-to-br from-rose-600 to-rose-900 border-rose-400 text-white';
+          back.innerHTML = `
+            <span class="text-2xl sm:text-3xl font-black leading-none">X</span>
+            <span class="text-[10px] font-bold mt-0.5">歸零</span>
+          `;
+        } else {
+          const isHigh = val >= 1.5;
+          back.className = isHigh
+            ? 'bb-tile-face bb-tile-back bg-gradient-to-br from-amber-500 to-amber-700 border-yellow-300 text-white'
+            : 'bb-tile-face bb-tile-back bg-gradient-to-br from-sky-600 to-slate-800 border-sky-400 text-white';
+          back.innerHTML = `
+            <span class="text-lg sm:text-xl font-black leading-none">${val}x</span>
+          `;
+        }
+      }
+
+      function flipTile(idx, toReveal = true) {
+        const scene = tileElements[idx];
+        if (!scene) return;
+        const inner = scene.querySelector('.bb-tile-inner');
+        const back = scene.querySelector('.bb-tile-back');
+        if (toReveal) {
+          populateTileBack(idx, boardValues[idx]);
+          inner.classList.add('is-flipped');
+        } else {
+          inner.classList.remove('is-flipped');
+          setTimeout(() => {
+            if (back && !inner.classList.contains('is-flipped')) {
+              back.innerHTML = '';
+            }
+          }, 300);
+        }
+      }
+
+      function moveCrosshairToEl(el) {
+        const crosshair = document.getElementById('bb-crosshair');
+        if (state !== 'READY_TO_THROW') {
+          crosshair.classList.add('hidden');
+          return;
+        }
+        const rect = el.getBoundingClientRect();
+        crosshair.style.left = `${rect.left + rect.width / 2}px`;
+        crosshair.style.top = `${rect.top + rect.height / 2}px`;
+        crosshair.classList.remove('hidden');
+      }
+
+      function updateUI() {
+        document.getElementById('bb-current-bet').textContent = `$${baseBet}`;
+        document.getElementById('bb-pot-display').textContent = `$${currentPot.toLocaleString()}`;
+        document.getElementById('bb-round-badge').textContent = state === 'BETTING' ? '待下注' : `第 ${roundNum} 輪`;
+
+        document.getElementById('bb-controls-betting').classList.toggle('hidden', state !== 'BETTING');
+        document.getElementById('bb-controls-decision').classList.toggle('hidden', state !== 'DECISION');
+        document.getElementById('bb-clear-bet').classList.toggle('invisible', state !== 'BETTING');
+
+        if (state === 'DECISION') {
+          document.getElementById('bb-cashout-btn').textContent = `收下 ($${currentPot.toLocaleString()})`;
+        }
+
+        const hintEl = document.getElementById('bb-hint-text');
+        if (state === 'BETTING') hintEl.textContent = '下注後點擊開始投球';
+        else if (state === 'READY_TO_THROW') hintEl.textContent = '點擊任一格子瞄準投出';
+        else if (state === 'THROWING' || state === 'REVEALING') hintEl.textContent = '開獎揭曉中...';
+        else if (state === 'DECISION') hintEl.textContent = '選擇收下獎金或繼續挑戰';
+        else hintEl.textContent = '重置盤面中...';
+      }
+
+      function resetGameToBetting() {
+        if (autoCoverTimer) {
+          clearTimeout(autoCoverTimer);
+          autoCoverTimer = null;
+        }
+        state = 'BETTING';
+        baseBet = 0;
+        currentPot = 0;
+        roundNum = 1;
+        boardValues = [];
+        document.getElementById('bb-crosshair').classList.add('hidden');
+        renderCoveredGrid();
+        updateUI();
+      }
+
+      // 開獎完成後（無論收下或擊中 X 歸零），1.6 秒後把所有牌子蓋回 1~9 號並重置
+      function coverAllTilesAndResetAfterRound() {
+        state = 'RESETTING';
+        updateUI();
+        if (autoCoverTimer) clearTimeout(autoCoverTimer);
+        autoCoverTimer = setTimeout(() => {
+          for (let i = 0; i < 9; i++) {
+            flipTile(i, false);
+          }
+          AudioEngine.playCard();
+          autoCoverTimer = setTimeout(() => {
+            resetGameToBetting();
+          }, 520);
+        }, 1500);
+      }
+
+      function startRound() {
+        if (state !== 'BETTING') return;
+        if (baseBet <= 0) {
+          showToast('請先點擊籌碼下注', 'error');
+          return;
+        }
+        currentPot = baseBet;
+        roundNum = 1;
+        boardValues = generateBoardValues();
+        renderCoveredGrid();
+        state = 'READY_TO_THROW';
+        updateUI();
+        moveCrosshairToEl(tileElements[4]); // 預設準心對準中央 5 號格
+      }
+
+      function handleTileThrow(targetIdx) {
+        if (state !== 'READY_TO_THROW') return;
+        state = 'THROWING';
+        updateUI();
+        moveCrosshairToEl(tileElements[targetIdx]);
+
+        // 1. 播放投手右手揮臂動畫
+        const handEl = document.getElementById('bb-pitcher-hand');
+        const handBall = document.getElementById('bb-hand-ball-group');
+        handEl.classList.remove('hand-throw-anim');
+        void handEl.offsetWidth;
+        handEl.classList.add('hand-throw-anim');
+
+        // 2. 計算手部起點與目標板塊終點座標，執行 3D 棒球拋物線飛行
+        const handRect = handEl.getBoundingClientRect();
+        const targetRect = tileElements[targetIdx].getBoundingClientRect();
+
+        const startX = handRect.left + handRect.width * 0.5;
+        const startY = handRect.top + handRect.height * 0.35;
+        const endX = targetRect.left + targetRect.width / 2;
+        const endY = targetRect.top + targetRect.height / 2;
+
+        const flyingBall = document.getElementById('bb-flying-ball');
+        handBall.style.opacity = '0';
+        flyingBall.style.transition = 'none';
+        flyingBall.style.left = `${startX}px`;
+        flyingBall.style.top = `${startY}px`;
+        flyingBall.style.transform = 'translate(-50%, -50%) scale(1.25) rotate(0deg)';
+        flyingBall.classList.remove('hidden');
+
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            flyingBall.style.transition = 'all 0.34s cubic-bezier(0.16, 1, 0.3, 1)';
+            flyingBall.style.left = `${endX}px`;
+            flyingBall.style.top = `${endY}px`;
+            flyingBall.style.transform = 'translate(-50%, -50%) scale(0.55) rotate(540deg)';
+          });
+        });
+
+        // 3. 球擊中板塊瞬間：清脆木板聲 + 板塊震動 + 目標格 3D 翻面
+        setTimeout(() => {
+          flyingBall.classList.add('hidden');
+          handBall.style.opacity = '1';
+          document.getElementById('bb-crosshair').classList.add('hidden');
+
+          AudioEngine.playWoodHit();
+          tileElements[targetIdx].classList.add('tile-impact-anim');
+          flipTile(targetIdx, true);
+
+          state = 'REVEALING';
+          updateUI();
+
+          // 4. 1 秒後其餘 8 個格子同步翻開揭曉
+          setTimeout(() => {
+            for (let i = 0; i < 9; i++) {
+              if (i !== targetIdx) {
+                flipTile(i, true);
+              }
+            }
+            AudioEngine.playCard();
+
+            const hitVal = boardValues[targetIdx];
+            if (hitVal === 'X') {
+              // 擊中歸零
+              currentPot = 0;
+              updateUI();
+              AudioEngine.playLose();
+              showToast('擊中 X 歸零！', 'error');
+
+              if (currentUser && cloudUsers[currentUser]) {
+                syncUserBalanceAndLog(currentUser, cloudUsers[currentUser].balance || 0, '超級棒球員', -baseBet);
+              }
+              coverAllTilesAndResetAfterRound();
+            } else {
+              // 命中倍數，累積獎金即時乘算（例：100 * 0.5 = 50 -> 50 * 2 = 100）
+              currentPot = Math.round(currentPot * hitVal);
+              if (hitVal >= 1.5) AudioEngine.playWin();
+              state = 'DECISION';
+              updateUI();
+            }
+          }, 1000);
+        }, 350);
+      }
+
+      // 選擇「收下」：將目前累積獎金直接入帳寫入流水，並蓋回所有板塊重置
+      document.getElementById('bb-cashout-btn').addEventListener('click', () => {
+        if (state !== 'DECISION') return;
+        const winTotal = currentPot;
+        const net = winTotal - baseBet;
+
+        if (currentUser && cloudUsers[currentUser]) {
+          const nextBal = (cloudUsers[currentUser].balance || 0) + winTotal;
+          syncUserBalanceAndLog(currentUser, nextBal, '超級棒球員', net);
+          updateHeaderBalance();
+        }
+        AudioEngine.playWin();
+        showToast(`已收下 $${winTotal.toLocaleString()}`, 'success');
+        coverAllTilesAndResetAfterRound();
+      });
+
+      // 選擇「繼續」：蓋回所有板塊、重新隨機洗牌進入下一輪
+      document.getElementById('bb-continue-btn').addEventListener('click', () => {
+        if (state !== 'DECISION') return;
+        state = 'RESETTING';
+        updateUI();
+
+        for (let i = 0; i < 9; i++) {
+          flipTile(i, false);
+        }
+        AudioEngine.playCard();
+
+        setTimeout(() => {
+          roundNum++;
+          boardValues = generateBoardValues();
+          renderCoveredGrid();
+          state = 'READY_TO_THROW';
+          updateUI();
+          moveCrosshairToEl(tileElements[4]);
+        }, 480);
+      });
+
+      // 籌碼加注（點一下加一次，點兩下加兩次）
+      document.querySelectorAll('#bb-chip-rack .casino-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          if (state !== 'BETTING') {
+            showToast('遊戲進行中無法加注', 'error');
+            return;
+          }
+          const val = parseInt(chip.dataset.val, 10);
+          const userObj = cloudUsers[currentUser];
+          if (!userObj || (userObj.balance || 0) < val) {
+            showToast('餘額不足', 'error');
+            return;
+          }
+          const nextBal = userObj.balance - val;
+          baseBet += val;
+          syncUserBalanceAndLog(currentUser, nextBal);
+          updateHeaderBalance();
+          updateUI();
+          AudioEngine.playChip();
+        });
+      });
+
+      document.getElementById('bb-clear-bet').addEventListener('click', () => {
+        if (state !== 'BETTING' || baseBet === 0) return;
+        if (cloudUsers[currentUser]) {
+          const nextBal = (cloudUsers[currentUser].balance || 0) + baseBet;
+          baseBet = 0;
+          syncUserBalanceAndLog(currentUser, nextBal);
+          updateHeaderBalance();
+          updateUI();
+          AudioEngine.playChip();
+        }
+      });
+
+      document.getElementById('bb-start-btn').addEventListener('click', startRound);
+
+      return {
+        init() {
+          resetGameToBetting();
+        },
+        leave() {
+          if (state === 'BETTING' && baseBet > 0 && currentUser && cloudUsers[currentUser]) {
+            const nextBal = (cloudUsers[currentUser].balance || 0) + baseBet;
+            syncUserBalanceAndLog(currentUser, nextBal);
+            updateHeaderBalance();
+          } else if ((state === 'READY_TO_THROW' || state === 'DECISION') && currentPot > 0 && currentUser && cloudUsers[currentUser]) {
+            // 若玩家在進行中強制退出大廳，自動結算目前累積金額避免資金卡死
+            const nextBal = (cloudUsers[currentUser].balance || 0) + currentPot;
+            syncUserBalanceAndLog(currentUser, nextBal, '超級棒球員', currentPot - baseBet);
+            updateHeaderBalance();
+          }
+          resetGameToBetting();
+        }
+      };
+    })();
+
+    // 初始化套用主題並啟動 Firebase 全平台即時同步
+    applyTheme();
+    initCloudSync();
+  </script>
+</body>
+</html>
